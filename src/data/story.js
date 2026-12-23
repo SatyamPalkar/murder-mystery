@@ -81,32 +81,45 @@ export const rooms = [
 ];
 
 // ---------------------------------------------------------------------------------------------
-// tags: what the clue bears on. `hints`: [nudge, where, solution], used by rules.hintText().
+// tags: what the clue bears on. `hints`: [nudge, where, solution], used by rules.hintText(). With no third line, the
+// standard “Show me” line from rules.js is used.
 export const clues = [
   { id: 'hall_clock', room: 'hall', object: 'Long-case clock', title: 'The murdered clock',
     text: 'This clock stopped years ago; the cobwebs are older than the bullet. The shot came through the study door from the inside and burst its case. Your own watch said 9:17.',
     shortNote: 'One shot, fired inside the study at 9:17.',
-    tags: ['time_of_death'], requires: [] },
+    tags: ['time_of_death'], requires: [],
+    hints: ['The shot broke more than the silence.', 'Look at the tall clock in the entrance hall.'] },
 
   { id: 'body', room: 'study', object: 'Beneath the dust sheet', title: 'Edmund Vale',
     text: 'One wound, and powder burns on the shirt: whoever fired was within arm’s reach. The door key is in his own waistcoat pocket, and the open desk drawer holds only a revolver’s shape in green baize. Two fingers of his right hand are drawn tight to the palm by an old injury.',
     shortNote: 'Shot at arm’s length with his own missing revolver. He had locked the door himself. Old injury to the right hand.',
-    tags: ['he_met_someone', 'could_not_play', 'weapon'], requires: [] },
+    tags: ['he_met_someone', 'could_not_play', 'weapon'], requires: [],
+    hints: ['Start with the dead man himself.', 'Lift the dust sheet beside the study desk.'] },
 
   { id: 'torn_silk', room: 'study', object: 'Edmund’s left hand', title: 'Torn silk',
     text: 'His left hand is shut on a scrap of black silk no bigger than a stamp. One silver thread has pulled loose from it. It is too small to show a pattern.',
     shortNote: 'Edmund tore black silk with silver thread from whoever shot him.',
-    tags: ['points_vera', 'points_felix', 'touched_killer'], requires: ['body'] },
+    tags: ['points_vera', 'points_felix', 'touched_killer'], requires: ['body'],
+    hints: ['Edmund did not let go of everything.', 'Look in his left hand, under the dust sheet.'] },
 
   { id: 'open_window', room: 'study', object: 'The far window', title: 'The open window',
     text: 'The latch was lifted from the inside, and nothing is forced. There is mud on the sill, some coming in and some going out. A terrace runs beneath it towards the winter garden.',
     shortNote: 'Edmund let his visitor in by the window. The visitor left the same way.',
-    tags: ['route', 'he_met_someone'], requires: [] },
+    tags: ['route', 'he_met_someone'], requires: [],
+    hints: ['Rain is getting into the study, so something else could have.', 'Look at the far window, behind the study desk.'] },
 
   { id: 'torn_envelope', room: 'study', object: 'Papers on the desk', title: 'An empty envelope', note: { order: 3, mark: 'III', pitch: 'C' },
-    text: 'The sleeve is marked “Relief fund accounts” and there is nothing in it. The torn flap is limp with rain, in the shape of a wet thumb. Someone has pencilled “III · C” in the corner.',
-    shortNote: 'Someone came in from the rain looking for the relief accounts. III · C.',
-    tags: ['motive_fund', 'route', 'piano_mark'], requires: [] },
+    text: 'The sleeve is marked “Relief fund accounts, Miss Bell to keep”, and there is nothing in it. The torn flap is limp with rain, in the shape of a wet thumb. Someone has pencilled “III · C” in the corner.',
+    shortNote: 'Someone came in from the rain looking for the relief accounts, which Iris kept. III · C.',
+    tags: ['motive_fund', 'route', 'points_iris', 'piano_mark'], requires: [],
+    hints: ['Somebody has been through the paperwork.', 'Look at the loose papers on the study desk.'] },
+
+  // New object: the books on the round table beside the armchair, at about (1120,836) in study.jpg.
+  { id: 'deeds_letter', room: 'study', object: 'Books by the armchair', title: 'The solicitor’s letter',
+    text: 'It is marking a page. “As you ask, Mrs Vale’s name can be struck from the deeds of Blackmere on the 15th. She need not be told until it is done.” That is tomorrow, and the letter has been folded and unfolded by somebody who wears scent.',
+    shortNote: 'Edmund meant to take Vera’s name off the house tomorrow without telling her. Somebody had already read the letter.',
+    tags: ['points_vera'], requires: [],
+    hints: ['Edmund had been reading, and not for pleasure.', 'Look at the books on the round table by the study armchair.'] },
 
   { id: 'dispatch_box', room: 'study', object: 'Red dispatch box', title: 'The relief accounts', puzzle: 'box',
     text: 'Harbour Relief Fund, 9 May: £800 to Grey Concerts for a benefit at Truro that never took place. The voucher is countersigned “I. Bell”. Edmund has written beneath it, “One of them has lied to me. Police by the first tide.”',
@@ -115,19 +128,22 @@ export const clues = [
     hints: ['Somebody at the table watched Edmund open something red.', 'The dispatch box on the study desk has three wheels. Your private letters hold the numbers.', 'Flower, anchor, bell. Set the wheels to 6, 4, 8.'] },
 
   { id: 'gramophone', room: 'music', object: 'Gramophone', title: 'The gramophone',
-    text: 'The label reads “Edmund Vale, Nocturne, 3 minutes”, and the repeat lever is set to ON. The motor casing is too hot to rest a hand on. It has been running for longer than anyone has mentioned.',
-    shortNote: 'A three-minute record of the nocturne, set to repeat. The motor is very hot.',
-    tags: ['alibi_record'], requires: [] },
+    text: 'The label reads “Edmund Vale, Nocturne, 3 minutes”, and the repeat lever is set to ON. The motor casing is hot to the hand, though you could not say how long that takes.',
+    shortNote: 'A three-minute record of the nocturne, set to repeat. The motor is hot.',
+    tags: ['alibi_record'], requires: [],
+    hints: ['Edmund owned more than one thing that could play.', 'Look at the gramophone in the music room.'] },
 
   { id: 'programme', room: 'music', object: 'Music stand', title: 'The running order',
     text: 'It is in Edmund’s cramped left hand. “9:10, the nocturne, and Miss Bell’s camera to begin on the first note. 9:25, supper and the truth. Doors closed throughout. I need only ten minutes.”',
-    shortNote: 'Edmund planned to slip away. The camera started at 9:10. A three-minute piece was to fill fifteen.',
-    tags: ['he_met_someone', 'camera_start'], requires: [] },
+    shortNote: 'Edmund planned to slip away. The nocturne and the camera were to start at 9:10, and supper was at 9:25.',
+    tags: ['he_met_someone', 'camera_start'], requires: [],
+    hints: ['Somebody planned this evening to the minute.', 'Look at the music stand, beside the gramophone.'] },
 
   { id: 'piano_keys', room: 'music', object: 'Piano keyboard', title: 'Pollen on the keys',
     text: 'The lilies on the piano have been shedding all evening. Orange pollen lies across the lower keys as evenly as frost. There is not one fingermark in it.',
     shortNote: 'Nobody has touched the bass keys of the piano tonight.',
-    tags: ['alibi_record', 'no_live_player'], requires: [] },
+    tags: ['alibi_record', 'no_live_player'], requires: ['q_felix_where', 'q_iris_saw'],
+    hints: ['Two people have something to say about the recital: whoever says they were playing, and whoever watched the hall.', 'Ask at the piano who was playing, and ask Miss Bell what she saw. Then look closely at the piano keys.', 'Go to the music room and look at the lower keys of the piano, under the lilies.'] },
 
   { id: 'piano_drawer', room: 'music', object: 'Piano, hidden drawer', title: 'The letter in the piano', puzzle: 'piano',
     text: '“Vera, you were always quicker than me. I have put the relief money back with our own silver, and the disc will hold the house while I see one of them alone, for someone I trusted ought to have the chance to explain. After that we shall be poor and honest. E.”',
@@ -138,17 +154,20 @@ export const clues = [
   { id: 'invitation', room: 'hall', object: 'Books beside the decanter', title: 'A dinner invitation', note: { order: 1, mark: 'I', pitch: 'E' },
     text: '“The Vale Harbour Relief Benefit. Formal dress required.” On the back, in a left-handed pencil: “V. Twelve years tonight. Four notes, my dear, and no cheating.” Beneath it is a small mark, “I · E”.',
     shortNote: 'Edmund laid an anniversary puzzle for Vera: four numbered notes. I · E.',
-    tags: ['piano_mark'], requires: [] },
+    tags: ['piano_mark'], requires: [],
+    hints: ['Not every invitation has been read on both sides.', 'Look at the books beside the decanter in the entrance hall.'] },
 
   { id: 'muddy_tracks', room: 'garden', object: 'Prints by the lower doors', title: 'Muddy prints', note: { order: 4, mark: 'IV', pitch: 'D' },
     text: 'One pair of soles, three times over: in from the terrace, down to the lower doors above the sea, and back towards the sofa. Something heavy could have gone over that rail, and nobody would hear it land. A brass plant tag by the doors is scratched “IV · D”.',
     shortNote: 'The killer came back through the garden, probably threw the gun into the sea, and stopped at the sofa. IV · D.',
-    tags: ['route', 'weapon', 'piano_mark'], requires: [] },
+    tags: ['route', 'weapon', 'piano_mark'], requires: [],
+    hints: ['The storm brought somebody in with it.', 'Look at the floor by the lower doors of the winter garden.'] },
 
   { id: 'wet_shoes', room: 'garden', object: 'Under the wicker sofa', title: 'Wet galoshes',
-    text: 'A pair of house galoshes, big enough to go over anybody’s shoes, has been pushed out of sight behind the throw. They are wet outside and dry within. The lining is smeared with orange pollen.',
-    shortNote: 'The killer wore these over dry shoes, and had been standing near lilies.',
-    tags: ['route', 'points_iris', 'points_felix'], requires: [] },
+    text: 'House galoshes, big enough to go over anybody’s shoes, pushed out of sight behind the throw. The valet’s ticket is still tied to one heel: “Miss Bell, 3:40.” They are wet outside, dry within, and the lining is smeared with orange lily pollen.',
+    shortNote: 'Lent to Iris at 3:40. Worn in the rain, over dry shoes with lily pollen on them, and then hidden.',
+    tags: ['route', 'points_iris', 'points_felix'], requires: [],
+    hints: ['Something was put away in a hurry, by somebody who had been outside.', 'Look under the wicker sofa in the winter garden.'] },
 
   { id: 'plate_camera', room: 'gallery', object: 'Camera and plate rack', title: 'The plate for 9:17', puzzle: 'plates',
     text: 'In plate eight Vera and Iris stand together at the silver case, up a flight of stairs from the study. Iris has turned towards the noise. Vera has her by the arm, and both faces are quite clear.',
@@ -157,28 +176,32 @@ export const clues = [
     hints: ['The camera in the gallery kept its own time. Learn when it started.', 'One plate a minute, and the first was taken on the first note. Choose the plate for the minute of the shot.', 'Plate one is 9:10, so plate eight is 9:17.'] },
 
   { id: 'silver_case', room: 'gallery', object: 'Silver display case', title: 'The family silver',
-    text: 'Every piece wears a saleroom ticket. The consignment slip is signed by Edmund: “Proceeds, £800, to the Harbour Relief Fund. No publicity.”',
-    shortNote: 'Edmund was selling his own silver to replace the missing £800.',
-    tags: ['motive_fund', 'points_vera'], requires: [] },
+    text: 'Every piece wears a saleroom ticket, and Edmund has signed the slip: “Proceeds, £800, to the Harbour Relief Fund. My wife is not to be told.” It shows that he was paying the money back. It does not show who had taken it, or who wished that hidden.',
+    shortNote: 'Edmund was selling the silver, behind Vera’s back, to pay £800 into the fund. It does not say who took the money out.',
+    tags: ['motive_fund', 'points_vera'], requires: [],
+    hints: ['The Vales may not be as rich as they look.', 'Look at the tickets in the silver case, in the gallery.'] },
 
   { id: 'cloakroom_book', room: 'cloakroom', object: 'Open book on the desk', title: 'The valet’s book',
     text: 'The valet keeps his accounts in the margins of an old guide to the manor. “Issued 7 o’clock, all brushed and sound. Mrs Vale, black silk wrap, forty silver tassels. Mr Grey, black silk jacket, silver chevrons at the cuff. Miss Bell, grey wool. One pair galoshes to Miss Bell, 3:40.”',
     shortNote: 'Vera and Felix both wore black silk with silver, whole at 7 pm. Iris borrowed the galoshes at 3:40.',
-    tags: ['points_vera', 'points_felix', 'points_iris', 'jacket_whole_at_seven'], requires: [] },
+    tags: ['points_vera', 'points_felix', 'points_iris', 'jacket_whole_at_seven'], requires: [],
+    hints: ['A good valet writes everything down.', 'Read the open book on the cloakroom desk.'] },
 
   { id: 'veras_wrap', room: 'cloakroom', object: 'Lower clothes rail', title: 'Vera’s wrap',
     text: 'Black silk, silver fringe, and a long rip in the hem. The two edges of the rip still meet, and nothing is missing between them. You count forty tassels.',
     shortNote: 'Vera’s wrap is torn, but no piece of it is gone.',
-    tags: ['points_vera', 'clears_vera'], requires: [] },
+    tags: ['points_vera', 'clears_vera'], requires: [],
+    hints: ['One of the coats is not a coat.', 'Look along the lower rail in the cloakroom.'] },
 
   { id: 'unpaid_bills', room: 'cloakroom', object: 'Small silver box', title: 'Vera’s box', note: { order: 2, mark: 'II', pitch: 'G' },
     text: 'Pawn tickets for a widow’s worth of jewels, and she was not a widow until tonight. Under them is a final reminder for Edmund’s life policy: £2,000, payable to his wife. The lid is scratched inside with “II · G”.',
     shortNote: 'Vera has pawned her jewels. Edmund’s life was insured for £2,000. II · G.',
-    tags: ['points_vera', 'piano_mark'], requires: [] },
+    tags: ['points_vera', 'piano_mark'], requires: [],
+    hints: ['Somebody has been short of money, and careful to hide it.', 'Open the small silver box on the cloakroom desk.'] },
 
   { id: 'cough', room: 'gallery', object: null, title: 'The cough that kept time', puzzle: 'cough_time',
-    text: 'The same small cough at 9:11, at 9:14 and at 9:17, and so again at 9:20. People cough. They do not cough by the clock.',
-    shortNote: 'The same cough comes round every three minutes.',
+    text: 'By Vera’s account, the same small cough at 9:11, at 9:14 and at 9:17, and so again at 9:20. People cough. They do not cough by the clock.',
+    shortNote: 'Vera says that the same cough came round every three minutes. Nobody else has mentioned it.',
     tags: ['alibi_record', 'no_live_player'], requires: ['q_vera_heard'],
     hints: ['Ask everyone what they heard of the recital. One of them was listening closely.', 'Vera, in the gallery, noticed a sound that came more than once. Look at the times.', '9:11, 9:14, 9:17. The next is 9:20.'] },
 ];
@@ -253,7 +276,13 @@ export const guests = [
         answer: [
           { expr: 'calm', text: 'Five to nine, at the head of the stairs. I called him a coward, and he straightened my pearls.' },
           { expr: 'shaken', text: 'One is not told which conversation will be the last.' }],
-        reveals: 'They quarrelled about the silver.' },
+        reveals: 'They quarrelled. She does not say what about.' },
+
+      { id: 'q_vera_deeds', text: 'Did you know about the deeds?', requires: ['deeds_letter'],
+        answer: [
+          { expr: 'angry', text: 'I read it on Sunday. He was going to put me out of my own house the morning after our anniversary, and I called him a coward for it.' },
+          { expr: 'guarded', text: 'You are wondering how angry I was. Very.' }],
+        reveals: 'She admits a motive that runs out tomorrow. Iris can explain the letter.' },
 
       { id: 'q_vera_felix', text: 'How long have you known Felix Grey?', requires: ['q_vera_edmund'],
         answer: [
@@ -263,9 +292,9 @@ export const guests = [
 
       { id: 'q_vera_silk', text: 'Do you know this scrap of silk?', requires: ['torn_silk'],
         answer: [
-          { expr: 'guarded', text: 'Black silk and silver. Half the people in this house were wearing it, and I was one of them.' },
-          { expr: 'calm', text: 'Better you hear that from me than from the valet.' }],
-        reveals: 'She admits owning something like it, and points to the valet’s book.' },
+          { expr: 'guarded', text: 'Black silk and silver. I dressed in it tonight, and I was not the only one.' },
+          { expr: 'calm', text: 'The gown is whole, as you see. For the rest, better you hear it from me than from the valet.' }],
+        reveals: 'She admits that it could be hers, and points to the valet’s book.' },
 
       { id: 'q_vera_wrap', text: 'Where is your wrap?', requires: ['torn_silk', 'cloakroom_book'],
         answer: [
@@ -348,10 +377,10 @@ export const guests = [
     },
     questions: [
       { id: 'q_felix_where', text: 'Where were you when the shot was fired?', requires: [],
-        once: 'He smiles with great ease. His left hand stays in his pocket.',
+        once: 'He smiles with great ease, and leans, as he seems to by habit, with one hand in his pocket.',
         answer: [
           { expr: 'calm', text: 'At the piano; Edmund slipped out after the opening bars and asked me to keep the music going, so I kept it going.' },
-          { expr: 'calm', text: 'You heard me yourself, straight through the shot. Who else in this house can say that?' }],
+          { expr: 'calm', text: 'You heard me through the shot, I’m afraid. One does not stop in the middle of a bar; I thought it was the thunder.' }],
         reveals: 'LIE 1: he was playing live.' },
 
       { id: 'q_felix_edmund', text: 'How did you know Edmund?', requires: [],
@@ -495,6 +524,12 @@ export const guests = [
           { expr: 'guarded', text: 'It goes to a saleroom in Exeter on Thursday. He told me not to tell Mrs Vale, and I have not enjoyed it.' }],
         reveals: 'Edmund hid the sale from Vera.' },
 
+      { id: 'q_iris_deeds', text: 'Why was Vera to come off the deeds?', requires: ['q_vera_deeds'],
+        answer: [
+          { expr: 'calm', text: 'If the relief fund came up short, they could sue whoever owned the house. There were two owners, and he wanted there to be only one.' },
+          { expr: 'guarded', text: 'I begged him to tell her that. He said he would do it after the music.' }],
+        reveals: 'Edmund was protecting Vera, not turning her out.' },
+
       { id: 'q_iris_galoshes', text: 'Do you know these galoshes?', requires: ['wet_shoes', 'cloakroom_book'],
         answer: [
           { expr: 'calm', text: 'I borrowed them at 3:40 to photograph the terrace, and left them by the wicker sofa at four. I left them dry, side by side.' },
@@ -546,6 +581,11 @@ export const guests = [
 // Showing a clue to a guest: confront[clueId][guestId]. Anything not listed uses the guest's `default` (pick either).
 // `after` replaces the reaction once every id in after.requires is done.
 export const confront = {
+  invitation: {
+    vera: { expr: 'guarded', text: 'He does this every year. I had made up my mind not to look, this time.', after: { requires: ['piano_drawer'], expr: 'calm', text: 'You found it for me. He would have called that cheating.' } },
+    felix: { expr: 'calm', text: 'Edmund and his parlour games. It will be a poem, and it will not scan.', after: { requires: ['piano_drawer'], expr: 'guarded', text: 'So it was not a poem. I might have known that he would put it in writing.' } },
+    iris: { expr: 'calm', text: 'I typed the front. The back is his own, and he turned it face down when I came in.' },
+  },
   hall_clock: {
     vera: { expr: 'calm', text: 'It was his grandfather’s, and it never kept time either.' },
     felix: { expr: 'calm', text: 'Nine-seventeen. I was in the slow section, where people cough.' },
@@ -565,6 +605,11 @@ export const confront = {
     vera: { expr: 'calm', text: 'Edmund could never manage that latch with a wet hand. He opened it for someone.' },
     felix: { expr: 'calm', text: 'A burglar, then. Is it too late in the evening for a burglar?' },
     iris: { expr: 'guarded', text: 'It was shut at six. I shut them all at six.' },
+  },
+  deeds_letter: {
+    vera: { expr: 'guarded', text: 'So it is still where I left it. I did wonder whether he would notice.', after: { requires: ['q_iris_deeds'], expr: 'shaken', text: 'He was putting me ashore before she sank. He might have mentioned the ship.' } },
+    felix: { expr: 'calm', text: 'Off the deeds? Poor Vera. I shouldn’t read anything into its being tomorrow.' },
+    iris: { expr: 'guarded', text: 'I typed the letter that this answers. Has Mrs Vale seen it? Please ask her before you ask me.' },
   },
   torn_envelope: {
     vera: { expr: 'guarded', text: 'He pencilled that mark in the corner himself. The rest of it looks like somebody in a hurry.' },

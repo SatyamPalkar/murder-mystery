@@ -104,10 +104,10 @@ $('#turn').innerHTML = [['front', 'Front'], ['right', 'Right'], ['back', 'Back']
 $('#turn').addEventListener('click', e => { const v = e.target.dataset.v; if (v) { sheetView = v; for (const b of $('#turn').querySelectorAll('[data-v]')) b.setAttribute('aria-pressed', b === e.target); } else if (e.target.id === 'pace') { pacing = !pacing; e.target.setAttribute('aria-pressed', pacing); } });
 
 // portraits
-const faces = $('#faces'), done = {}; let mood = 'calm';
+const faces = $('#faces'); let mood = 'calm';
 faces.innerHTML = ids.map(id => `<figure data-id="${id}"><img alt="${F.cast[id].name}"><figcaption>${F.cast[id].name}</figcaption></figure>`).join('');
 $('#mood').innerHTML = F.moods.map(m => `<button data-m="${m}" aria-pressed="${m === 'calm'}">${m[0].toUpperCase() + m.slice(1)}</button>`).join('');
-let job = 0; async function drawFaces() { const n = ++job; for (const f of faces.children) { const k = f.dataset.id + mood; if (!done[k]) { await new Promise(r => setTimeout(r, 20)); if (n !== job) return; done[k] = wrap(F.portrait(f.dataset.id, { expr: mood }), '0 0 400 480', 800, 960); } f.firstChild.src = done[k]; } }
+let job = 0; function drawFaces() { job++; for (const f of faces.children) f.firstChild.src = `../art/portraits/${f.dataset.id}-${mood}-0.webp`; } // baked: painting one here would take about 20 seconds
 $('#mood').addEventListener('click', e => { if (!e.target.dataset.m) return; mood = e.target.dataset.m; for (const b of $('#mood').children) b.setAttribute('aria-pressed', b === e.target); drawFaces(); });
 
 $('#props').innerHTML = F.props.map(n => { const p = F.prop(n), k = n === 'body' ? 2 : 3; return `<figure><svg width="${p.w * k}" height="${p.h * k}" viewBox="${p.viewBox}" style="max-width:100%">${p.svg}</svg><figcaption><span>${n.replace(/_/g, ' ')}</span></figcaption></figure>`; }).join('');

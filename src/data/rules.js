@@ -8,6 +8,7 @@
 //                     `proofs` lists every clue that proves the RIGHT answer. Three different clues must be able to
 //                     cover who, why and how, and each answer needs one proof that is a physical clue (not testimony).
 //   story.endings     {confession, arrest, escape}
+//   story.guests      each {id, name, questions: [{id, requires}]}; every guest has a question open from the start
 //   story.letters     optional, up to 4 private letters, dealt by dealLetters()
 // `seat` is a detective's place at the table, 0-3. `votes`, `debts` are objects keyed by detective id.
 
@@ -23,7 +24,8 @@ export const NUMBERS = {
   freeMarksPerPlayer: 2,       // the table walks free together at 2 marks each, added up
   actionsPerTurn: 3,           // 2-4 players; solo has no turns
   voteAtClues: { receipt: 3, confession: 7 }, // ferry comes when the charge is first opened
-  chargeAtClues: 9,
+  chargeAtClues: 9,            // the charge gate, all three parts: see chargeGate()
+  chargeAtRooms: 5,            // of 6, and every guest asked at least one question
   attempts: 2,
   sealHoldMs: 700,
   hintOfferMs: 240000,         // the hint button glows after this long with no new clue
@@ -34,75 +36,95 @@ export const NUMBERS = {
   solutionHintHarm: 1, maxHintHarm: 2,
   signer: { first: -2, second: -1, failed: 2 }, // marks for whoever signs a charge
   endingMarks: { confession: -1, arrest: 0, escape: 2 }, // marks for everyone
+  soloConfession: -4,          // replaces endingMarks.confession when playing alone, so that loyalty can win
+  verdictAt: { most: 4, some: 2 }, // parts of 6 that hold. 5 must never be told apart from 4: see afterCharge()
   arrestHolds: 4,              // a last, imperfect charge still arrests the right person at 4 of 6
 };
 
 // ---------------------------------------------------------------------------------------------
 // The three votes. `keep` = keep faith (or refuse). `deal` = the choice the collector pays for.
 
+// Marks are DEBT. Say "your debt falls / rises", never "you lose / gain". Every deal must say that the case weakens.
 export const VOTES = {
   receipt: {
     id: 'receipt', title: 'The missing receipt',
     intro: 'A receipt lies in the ashes of a grate. The collector will pay well for it. You all promised to put it back.',
-    keep: { label: 'Put it back', note: 'If everyone does, each of you loses 2 marks. If not, you gain 1. You learn where to look next.' },
-    deal: { label: 'Pocket it', note: 'You lose 2 marks, whatever the others do. You learn one wrong motive.' },
+    keep: { label: 'Put it back', note: 'If everyone does, your debt falls by 2. If anyone pockets it, your debt rises by 1. You learn where to look next.' },
+    deal: { label: 'Pocket it', note: 'Your debt falls by 2, whatever the others do. The case against the killer weakens. You learn one wrong motive.' },
     solo: {
       intro: 'A receipt lies in the ashes of a grate. The collector will pay well for it. Nobody would ever know.',
-      keep: { label: 'Put it back', note: 'You lose 1 mark. The case stays whole. You learn where to look next.' },
-      deal: { label: 'Pocket it', note: 'You lose 4 marks. The case against the killer weakens. You learn one wrong motive.' },
+      keep: { label: 'Put it back', note: 'Your debt falls by 1. The case stays whole. You learn where to look next.' },
+      deal: { label: 'Pocket it', note: 'Your debt falls by 4. The case against the killer weakens. You learn one wrong motive.' },
     },
   },
   confession: {
     id: 'confession', title: 'The false confession',
     intro: 'The collector slides a blank confession across the table. He will pay well for one name. Two names are worth nothing to him.',
-    keep: { label: 'Stay silent', note: 'If exactly one of the others signs, you lose 1 mark. Otherwise you gain 1. You learn where to look next.' },
-    deal: { label: 'Sign my name', note: 'If yours is the only name, you lose 3 marks. Otherwise you gain 1. You learn one wrong method.' },
+    keep: { label: 'Stay silent', note: 'If exactly one of the others signs, your debt falls by 1. Otherwise it rises by 1. You learn where to look next.' },
+    deal: { label: 'Sign my name', note: 'If yours is the only name, your debt falls by 3. Otherwise it rises by 1. The case against the killer weakens. You learn one wrong method.' },
     solo: {
       intro: 'The collector slides a blank confession across the table. There is only one name you could put on it.',
-      keep: { label: 'Leave it blank', note: 'You gain 1 mark. The case stays whole. You learn where to look next.' },
-      deal: { label: 'Sign my name', note: 'You lose 1 mark. The case against the killer weakens. You learn one wrong method.' },
+      keep: { label: 'Leave it blank', note: 'Your debt rises by 1. The case stays whole. You learn where to look next.' },
+      deal: { label: 'Sign my name', note: 'Your debt falls by 1. The case against the killer weakens. You learn one wrong method.' },
     },
   },
   ferry: {
     id: 'ferry', title: 'The last ferry',
     intro: 'One boat will cross before the tide turns. A witness who leaves cannot speak against the killer at dawn.',
-    keep: { label: 'Wait together', note: 'If everyone waits, each of you loses 2 marks. If exactly one boards, you gain 3.' },
-    deal: { label: 'Take the ferry', note: 'Board alone and all your marks so far are cleared. If another boards too, you gain 2.' },
+    keep: { label: 'Wait together', note: 'If everyone waits, your debt falls by 2. If exactly one boards, yours rises by 3. If more do, it stays as it is.' },
+    deal: { label: 'Take the ferry', note: 'Board alone and everything you owe so far is cleared. If another boards too, your debt rises by 2. The case against the killer weakens.' },
     solo: {
       intro: 'One boat will cross before the tide turns. A witness who leaves cannot speak against the killer at dawn.',
-      keep: { label: 'Wait for dawn', note: 'You lose 1 mark. The case stays whole.' },
-      deal: { label: 'Take the ferry', note: 'You lose 4 marks. The case against the killer weakens.' },
+      keep: { label: 'Wait for dawn', note: 'Your debt falls by 1. The case stays whole.' },
+      deal: { label: 'Take the ferry', note: 'Your debt falls by 4. The case against the killer weakens.' },
     },
   },
 };
 
 const SOLO_MARKS = { receipt: { keep: -1, deal: -4 }, confession: { keep: 1, deal: -1 }, ferry: { keep: -1, deal: -4 } };
 
-// Every fixed string of the ledger. {name} {total} {target} {choice} {clue} {room} {count} are filled by fill().
+// Every fixed string of the ledger. {name} {next} {target} {choice} {clue} {room} {count} {needs} are filled by fill().
 export const TEXT = {
-  rule: 'You each owe the collector 6 marks. Finish with {target} marks or fewer between you and you all walk free. Otherwise only the one who owes least goes free, and a tie frees no one. If the killer escapes, you cannot walk free together.',
-  ruleSolo: 'You owe the collector 6 marks. Finish with 2 or fewer and you walk free.',
+  rule: 'Marks are what you owe the collector, so fewer is better. Each of you starts with 6. Finish with {target} marks or fewer between you and you all walk free. Otherwise only the one who owes least goes free, and a tie frees no one. If the killer escapes, you cannot walk free together.',
+  ruleSolo: 'Marks are what you owe the collector, so fewer is better. You start with 6. Finish with 2 or fewer and you walk free. If the killer confesses, your debt falls by 4.',
   harmRule: 'Each deal with the collector weakens the case. A weak case still brings an arrest, but no confession.',
   interrupt: 'The candles gutter. The Black Ledger falls open.',
   pass: 'Pass the screen to {name}. Everyone else, look away.',
   passButton: 'I am {name}',
+  // Pages everyone may see. Skip this page when {name} already has the screen.
+  shared: 'Pass the screen to {name}, who holds the lantern. Everyone may look.',
+  sharedButton: 'Go on',
   hold: 'Hold to seal. This cannot be undone.',
   sealed: 'Your vote is sealed.',
   allSealed: 'The book closes. It will be read aloud at dawn.',
-  marksPrivate: 'You owed 6 marks tonight. What the others wrote is sealed until dawn.',
+  marksPrivate: 'You began the night owing 6 marks. Fewer is better. What the others wrote is sealed until dawn.',
   envelope: 'The collector has left you an envelope.',
   strike: 'One answer is crossed out: “{choice}”. That is not the truth.',
   pointer: 'Something still lies unseen in the {room}.',
   pointerDone: 'Look again at “{clue}”. It will stand as proof.',
   envelopeFoot: 'It is true. Whether you tell the others is your affair.',
-  chargeLocked: 'You have too little to name anyone. Find {count} more clues.',
-  chargeLockedOne: 'You have too little to name anyone. Find 1 more clue.',
-  chargeReady: 'You have enough to name a killer.',
+  // The charge. No line may say or hint that the evidence is enough.
+  chargeGate: 'Before you can name anyone, you must {needs}.', // filled by chargeGate()
+  chargeLocked: 'Before you can name anyone, you must find {count} more clues.',
+  chargeLockedOne: 'Before you can name anyone, you must find 1 more clue.',
+  chargeReady: 'You may name a killer now, or keep looking.',
+  chargeButton: 'Name the killer',
+  chargeHelp: 'Find 9 clues, see five rooms and question all three guests. Then you may make a charge: who, why and how, with a proof for each.',
+  // Asked once, before the ferry vote. The vote starts only on `lastVoteYes`.
+  lastVoteHead: 'Call the last vote?',
+  lastVote: 'Before you name anyone, the Black Ledger opens one last time. Everyone must choose, and it cannot be stopped once it starts. Afterwards you may still go on looking before you sign a charge.',
+  lastVoteSolo: 'Before you name anyone, the Black Ledger opens one last time. You must choose, and it cannot be stopped once it starts. Afterwards you may still go on looking before you sign a charge.',
+  lastVoteYes: 'Call the vote',
+  lastVoteNo: 'Not yet',
   chargeHead: 'You may make two charges. No more.',
-  chargeSigner: 'Who signs the charge? If all of it holds, the signer loses 2 marks, or 1 on the second charge. If not, the signer gains 2.',
+  chargeSigner: 'Who signs the charge? If all of it holds, the signer’s debt falls by 2, or by 1 on the second charge. If not, it rises by 2.',
+  chargeSignerSolo: 'If all of it holds, your debt falls by 2, or by 1 on the second charge. If not, it rises by 2.',
   chargeSame: 'You have already made that charge. Change an answer or a proof.',
   chargeSeal: 'Hold to sign as {name}. This cannot be undone.',
-  chargeWrong: '{answers} of your 3 answers hold. {proofs} of your 3 proofs hold. You have one charge left. The person you accused will say no more.',
+  chargeWrong: '{verdict} You have one charge left. The person you accused will say no more.',
+  verdictMost: 'Most of this would stand up in court, but not all of it. An answer may be wrong, or a proof may not prove it.',
+  verdictSome: 'Some of this would stand up in court. Too much of it would not.',
+  verdictLittle: 'Hardly any of this would stand up in court.',
   handOver: '{name} has done enough for now. Pass the screen to {next}.',
 };
 
@@ -121,6 +143,50 @@ export function clueList(story) {
 const slotOf = (story, key) => story.accusation[key];
 const mod = (a, n) => ((a % n) + n) % n;
 
+/**
+ * Answers that give away backstory just by being named. An envelope may cross one out only when the table has found or
+ * asked one of `knownBy`; [] means it is safe from the start. `early` is a barer wording used until then.
+ * Every wrong answer of "why" and "how" needs an entry, and each question needs one that is always safe.
+ */
+export const TOPICS = {
+  why: {
+    inheritance: { early: 'For the insurance', knownBy: ['silver_case'] },
+    old_love: { knownBy: ['q_vera_felix', 'q_felix_vera'] },
+    fame: { knownBy: ['q_vera_hand', 'q_felix_hand'] },
+  },
+  how: {
+    false_time: { knownBy: [] },
+    partner: { knownBy: ['q_felix_where', 'q_vera_hand', 'q_felix_hand'] },
+    false_plate: { knownBy: ['programme', 'plate_camera', 'q_vera_where', 'q_iris_where', 'q_iris_camera'] },
+  },
+};
+
+/** Wrong answers that may be crossed out now: [{id, text}]. `known` = Set of found clue ids and asked question ids. */
+function strikes(key, known, story) {
+  const out = [];
+  for (const c of slotOf(story, key).choices) {
+    const topic = TOPICS[key][c.id];
+    if (c.id === slotOf(story, key).answer || !topic) continue;
+    if (!topic.knownBy.length || topic.knownBy.some(id => known.has(id))) out.push({ id: c.id, text: labelOf(c) });
+    else if (topic.early) out.push({ id: c.id, text: topic.early });
+  }
+  return out;
+}
+
+/** Everything that can be reached without solving a puzzle, whatever order the table plays in. */
+function reachable(story) {
+  const done = new Set(), guests = story.guests || [], events = story.events || [];
+  const open = x => (x.requires || []).every(id => done.has(id));
+  let clues = 0;
+  for (let before = -1; before !== done.size;) {
+    before = done.size;
+    for (const c of clueList(story)) if (!done.has(c.id) && !c.puzzle && open(c)) { done.add(c.id); clues++; }
+    for (const g of guests) for (const q of g.questions) if (open(q)) done.add(q.id);
+    for (const e of events) if (e.trigger.all.every(id => done.has(id)) && clues >= e.trigger.minClues) done.add(e.id);
+  }
+  return { clues, done };
+}
+
 /** Lists the ways the story breaks the assumptions above. Empty = the case can always be finished and won. */
 export function checkStory(story) {
   const bad = [], ids = new Set(clueList(story).map(c => c.id));
@@ -136,7 +202,19 @@ export function checkStory(story) {
     const [a, b, c] = SLOTS.map(k => slotOf(story, k).proofs);
     if (!a.some(x => b.some(y => x !== y && c.some(z => z !== x && z !== y)))) bad.push('who, why and how cannot be proved by three different clues');
   }
-  if (ids.size < NUMBERS.chargeAtClues) bad.push('fewer clues than are needed to open the charge');
+  // The charge gate can always be met: enough clues without any puzzle, and a question each guest will always answer.
+  if (reachable(story).clues < NUMBERS.chargeAtClues) bad.push('fewer clues can be found without puzzles than are needed to open the charge');
+  if (new Set(clueList(story).map(c => c.room)).size < NUMBERS.chargeAtRooms) bad.push('fewer rooms than are needed to open the charge');
+  if (!story.guests || !story.guests.length) bad.push('guests are missing');
+  else for (const g of story.guests) if (!g.questions.some(q => !(q.requires || []).length)) bad.push(`guest ${g.id} has no question that is open from the start`);
+  // Envelopes never spoil the backstory.
+  const known = new Set([...ids, ...(story.guests || []).flatMap(g => g.questions.map(q => q.id))]);
+  for (const k of ['why', 'how']) {
+    if (!slotOf(story, k)) continue;
+    for (const c of slotOf(story, k).choices) if (c.id !== slotOf(story, k).answer && !TOPICS[k][c.id]) bad.push(`accusation.${k}: "${c.id}" has no entry in rules.TOPICS`);
+    for (const [id, t] of Object.entries(TOPICS[k])) for (const x of t.knownBy) if (!known.has(x)) bad.push(`rules.TOPICS.${k}.${id}: "${x}" is not a clue or question id`);
+    if (!strikes(k, new Set(), story).length) bad.push(`accusation.${k}: no wrong answer is safe to cross out early`);
+  }
   for (const e of ['confession', 'arrest', 'escape']) if (!story.endings || !story.endings[e]) bad.push(`endings.${e} is missing`);
   return bad;
 }
@@ -151,10 +229,33 @@ export function dealLetters(players, letters = 4) {
 
 /** Which vote is due now, or null. Call after every new clue, and when the charge is opened. */
 export function voteDue(foundCount, votesDone, openingCharge = false) {
+  // openingCharge must be true only after chargeGate() is open and the table has confirmed TEXT.lastVote.
   const next = ROUNDS.find(r => !votesDone.includes(r));
   if (!next) return null;
   if (next === 'ferry') return openingCharge && foundCount >= NUMBERS.chargeAtClues ? next : null;
   return foundCount >= NUMBERS.voteAtClues[next] ? next : null;
+}
+
+/**
+ * May the table name a killer yet? Nine clues, five rooms seen, and every guest asked at least one question.
+ * progress = {found, visited, asked, charges}: clue ids, room ids and question ids (any iterables), and the number of
+ * charges already made. Once a charge has been made the gate stays open, because an accused guest answers no questions.
+ * Returns {open, clues, rooms, guests, text}: what is still missing, and the line to show (null when open).
+ */
+export function chargeGate({ found, visited, asked, charges = 0 }, story) {
+  const seen = new Set(visited), done = new Set(asked);
+  const clues = Math.max(0, NUMBERS.chargeAtClues - new Set(found).size);
+  const rooms = Math.max(0, NUMBERS.chargeAtRooms - Object.keys(ROOM_NAMES).filter(r => seen.has(r)).length);
+  const guests = story.guests.filter(g => !g.questions.some(q => done.has(q.id))).map(g => g.id);
+  if (charges > 0 || (!clues && !rooms && !guests.length)) return { open: true, clues: 0, rooms: 0, guests: [], text: null };
+  const s = n => (n === 1 ? '' : 's');
+  const needs = [
+    clues && `find ${clues} more clue${s(clues)}`,
+    rooms && `see ${rooms} more room${s(rooms)}`,
+    guests.length && `question ${list(guests.map(id => nameOf(story.guests.find(g => g.id === id))))}`,
+  ].filter(Boolean);
+  const joined = needs.length === 3 ? `${needs[0]}, ${needs[1]}, and ${needs[2]}` : needs.join(', and ');
+  return { open: false, clues, rooms, guests, text: fill(TEXT.chargeGate, { needs: joined }) };
 }
 
 /** Which side each button is drawn on, so that a thumb's position gives nothing away. */
@@ -206,16 +307,18 @@ export function resolveLedger(allVotes, ids) {
 /**
  * The private envelope after the receipt and confession votes. Depends only on the reader's OWN vote and public
  * facts, so it tells them nothing about anyone else. Work it out once, when that player seals, and save it.
+ * foundIds, askedIds = clues found and questions asked so far. Leaving askedIds out is safe: fewer answers can be struck.
  * Returns {kind, text, foot} or null for the ferry.
  */
-export function envelopeFor(roundId, choice, seat, seed, foundIds, story) {
+export function envelopeFor(roundId, choice, seat, seed, foundIds, story, askedIds = []) {
   if (roundId === 'ferry') return null;
   const foot = TEXT.envelopeFoot;
-  if (choice === 'deal') {
-    const s = slotOf(story, roundId === 'receipt' ? 'why' : 'how');
-    const wrong = s.choices.filter(c => c.id !== s.answer);
-    const c = wrong[mod(seed + seat, wrong.length)];
-    return { kind: 'strike', slot: roundId === 'receipt' ? 'why' : 'how', choiceId: c.id, text: fill(TEXT.strike, { choice: labelOf(c).replace(/[.]$/, '') }), foot };
+  const slot = roundId === 'receipt' ? 'why' : 'how';
+  // Never empty while checkStory() passes. If it were, a dealer would get the weaker envelope below, not a spoiler.
+  const safe = strikes(slot, new Set([...foundIds, ...askedIds]), story);
+  if (choice === 'deal' && safe.length) {
+    const c = safe[mod(seed + seat, safe.length)];
+    return { kind: 'strike', slot, choiceId: c.id, text: fill(TEXT.strike, { choice: c.text.replace(/[.]$/, '') }), foot };
   }
   const proofs = new Set(SLOTS.flatMap(k => slotOf(story, k).proofs));
   const clues = clueList(story), found = new Set(foundIds);
@@ -267,11 +370,16 @@ export function sameCharge(a, b) {
   return SLOTS.every(k => a.answers[k] === b.answers[k] && a.proofs[k] === b.proofs[k]);
 }
 
-/** After a charge: {over, text}. `text` never depends on the ledger. charges = all made so far, newest last. */
+/**
+ * After a charge: {over, text}. `text` never depends on the ledger. charges = all made so far, newest last.
+ * It is words only. A count would give the case away: with 5 of 6 parts holding, all three answers must be right.
+ * "Most" covers 5 and 4 together, so it can mean a bad proof or a wrong answer, even a wrong killer.
+ */
 export function afterCharge(charges, story) {
-  const j = judgeAccusation(charges.at(-1).answers, charges.at(-1).proofs, story);
+  const j = judgeAccusation(charges.at(-1).answers, charges.at(-1).proofs, story), held = j.answersHeld + j.proofsHeld;
   if (j.perfect || charges.length >= NUMBERS.attempts) return { over: true, text: null };
-  return { over: false, text: fill(TEXT.chargeWrong, { answers: j.answersHeld, proofs: j.proofsHeld }) };
+  const verdict = held >= NUMBERS.verdictAt.most ? TEXT.verdictMost : held >= NUMBERS.verdictAt.some ? TEXT.verdictSome : TEXT.verdictLittle;
+  return { over: false, text: fill(TEXT.chargeWrong, { verdict }) };
 }
 
 /**
@@ -290,13 +398,14 @@ export function resolveEnding(game, story) {
   if (last.perfect) ending = strength >= N.confessionStrength ? 'confession' : 'arrest';
   else ending = last.whoRight && last.answersHeld + last.proofsHeld >= N.arrestHolds ? 'arrest' : 'escape';
 
+  const dawn = ids.length === 1 && ending === 'confession' ? N.soloConfession : N.endingMarks[ending];
   const debts = { ...ledger.debts }, signed = Object.fromEntries(ids.map(i => [i, 0]));
   charges.forEach((c, i) => {
     const ok = judgeAccusation(c.answers, c.proofs, story).perfect;
     signed[c.signer] += ok ? (i === 0 ? N.signer.first : N.signer.second) : N.signer.failed;
   });
-  for (const id of ids) debts[id] += signed[id] + N.endingMarks[ending];
-  return { ending, strength: { base, ledgerHarm: ledger.harm, hintHarm, retryHarm, final: strength, needed: N.confessionStrength }, ledger, last, signed, endingMarks: N.endingMarks[ending], ...settle(debts, ending) };
+  for (const id of ids) debts[id] += signed[id] + dawn;
+  return { ending, strength: { base, ledgerHarm: ledger.harm, hintHarm, retryHarm, final: strength, needed: N.confessionStrength }, ledger, last, signed, endingMarks: dawn, ...settle(debts, ending) };
 }
 
 /** Who walks free. fate = 'together' | 'alone' | 'owned' per detective. */
@@ -355,13 +464,14 @@ export function revealPages(result, names, envelopes = {}) {
     owed = r.debts;
   }
   const s = result.strength;
+  const lost = ` Felix never said that he did it. A confession would have cleared ${solo ? `${-NUMBERS.soloConfession} marks from your debt` : `${-NUMBERS.endingMarks.confession} mark from each of you`}.`;
   pages.push({
     kind: 'cost', title: 'What it cost',
     line: result.ending === 'confession' ? 'The case was strong enough. Felix confessed.'
       : result.ending === 'escape' ? 'The charge did not hold. Felix was gone before the tide turned.'
-      : !result.last.perfect ? 'You named the right killer, but part of the charge did not hold. He said nothing.'
-      : s.final + s.ledgerHarm >= s.needed ? 'Your charge was right. The deals made in the dark cost you the confession.'
-      : 'Your charge was right, but the case behind it was thin. He said nothing.',
+      : !result.last.perfect ? 'You named the right killer, but part of the charge did not hold.' + lost
+      : s.final + s.ledgerHarm >= s.needed ? 'Your charge was right. The deals made in the dark weakened the case.' + lost
+      : 'Your charge was right, but the case behind it was thin.' + lost,
   });
   const f = result.fate, free = ids.find(i => f[i] === 'alone');
   pages.push({
