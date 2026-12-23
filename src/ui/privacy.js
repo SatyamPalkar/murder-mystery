@@ -11,7 +11,7 @@ import { TEXT, fill } from '../data/rules.js';
 let holder = null;
 
 async function passPage(id, message, buttonText) {
-  if (game.solo) return;
+  if (game.ownScreen) return;
   audio.play('page');
   await ask({
     label: `Pass the screen to ${game.nameOf(id)}`, kind: 'scene', className: 'pass-screen', dismissible: false,
@@ -113,7 +113,7 @@ function pagesPanel(id) {
 
 /** With several players, asks whose private pages to open. */
 export function whosePages() {
-  if (game.solo) return Promise.resolve(game.active);
+  if (game.ownScreen) return Promise.resolve(game.active);
   return ask({
     label: 'Private pages', className: 'whose',
     build: panel => [h('h2', {}, 'Whose private pages?'), h('div', { class: 'people' }, game.ids.map(id => h('button', { type: 'button', class: 'person', onclick: () => panel.close(id) }, face(id), h('span', {}, game.nameOf(id)))))],

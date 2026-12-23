@@ -3,6 +3,7 @@ import { h, button, icon, announce } from './dom.js';
 import { face } from './portrait.js';
 import { game } from '../case.js';
 import { NUMBERS, TEXT } from '../data/rules.js';
+import { online } from '../net/online.js';
 
 const CAPTION_MS = 6500;
 
@@ -15,21 +16,28 @@ export function createHud(actions) {
   const charge = button(TEXT.chargeButton, actions.charge, { class: 'button primary hud-charge', hidden: true });
   const lantern = h('div', { class: 'hud-lantern' });
   const passOn = h('button', { type: 'button', class: 'button pass-lantern', onclick: actions.endTurn }, icon('lantern'), 'Pass the lantern');
+  const friends = h('div', { class: 'hud-friends', role: 'group', 'aria-label': 'The others' });
+  const chat = h('button', { type: 'button', class: 'button pass-lantern hud-chat', hidden: true, onclick: actions.chat, title: 'Talk (T)' }, icon('chat'), 'Talk');
   const caption = h('p', { class: 'caption', hidden: true });
   let lastFind = Date.now(), lastCount = 0, gateWasOpen = false, captionTimer, waiting = null;
 
   const el = h('div', { class: 'hud', hidden: true },
     h('header', { class: 'hud-top' }, h('div', { class: 'hud-place' }, place, nudge),
       h('nav', { class: 'tools', 'aria-label': 'Case tools' }, hint, tool('map', 'Map', 'M', actions.map), tool('book', 'Case book', 'N', actions.notebook), tool('menu', 'Menu', 'Esc', actions.menu), charge)),
-    caption, h('footer', { class: 'hud-foot' }, lantern, h('div', { class: 'hud-centre' }, prompt), passOn));
+    caption, h('footer', { class: 'hud-foot' }, h('div', { class: 'hud-party' }, friends, lantern), h('div', { class: 'hud-centre' }, prompt), passOn, chat));
 
   function drawLantern() {
     const left = game.actionsLeft;
     lantern.replaceChildren(
       h('div', { class: 'holder' }, face(game.active), h('div', {}, h('b', {}, game.nameOf(game.active)),
-        !game.solo && h('span', { class: 'pips', role: 'img', 'aria-label': `${left} of ${NUMBERS.actionsPerTurn} discoveries left this turn` }, Array.from({ length: NUMBERS.actionsPerTurn }, (_, i) => h('i', { class: i < left ? 'lit' : '' }))))),
+        !game.ownScreen && h('span', { class: 'pips', role: 'img', 'aria-label': `${left} of ${NUMBERS.actionsPerTurn} discoveries left this turn` }, Array.from({ length: NUMBERS.actionsPerTurn }, (_, i) => h('i', { class: i < left ? 'lit' : '' }))))),
     );
-    passOn.hidden = game.solo;
+    passOn.hidden = game.ownScreen;
+    chat.hidden = !game.online;
+    friends.replaceChildren(...(game.online ? game.ids.filter(id => id !== game.active) : []).map(id => {
+      const away = !online.here(id), where = away ? 'away' : game.roomInfo(game.roomOf(id)).name;
+      return h('div', { class: `friend ${away ? 'away' : ''}` }, face(id), h('span', {}, h('b', {}, game.nameOf(id)), h('small', {}, where)));
+    }));
   }
 
   function say(text) {

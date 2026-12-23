@@ -9,9 +9,11 @@ import { game } from '../case.js';
 import { title, detectives } from '../data/story.js';
 import { TEXT } from '../data/rules.js';
 import { audio } from '../audio.js';
+import { online } from '../net/online.js';
+import { onlineScreen, resumeScreen, invitedTo } from './online.js';
 
 /** Resolves once there is a case to play. */
-export async function titleScreen({ newCase }) {
+export async function titleScreen({ newCase, table }) {
   const panel = openPanel({
     label: title.name, kind: 'scene', className: 'title-screen', dismissible: false,
     build: self => {
@@ -24,8 +26,11 @@ export async function titleScreen({ newCase }) {
         self.close();
       };
       const carryOn = () => { audio.unlock(); self.close(); };
-      const canContinue = game.inProgress;
+      // The online case takes the place of this browser's own until the table is left.
+      const together = async screen => { audio.unlock(); if (await screen()) self.close(); };
+      const canContinue = game.inProgress && !game.online, waiting = !online.active && online.waiting;
       if (newCase) queueMicrotask(start);
+      if (table || invitedTo()) queueMicrotask(() => together(onlineScreen));
       return [
         roomBackdrop('hall'), rain(),
         h('div', { class: 'title-words' },
@@ -36,6 +41,8 @@ export async function titleScreen({ newCase }) {
           h('nav', { class: 'title-menu', 'aria-label': 'Main menu' },
             canContinue && button('Continue', carryOn, { class: 'button primary', 'data-focus': true }),
             button('New case', start, { class: `button ${canContinue ? '' : 'primary'}`, 'data-focus': !canContinue }),
+            waiting && button(`Go back to online case ${waiting.code}`, () => together(resumeScreen)),
+            button('Play online with friends', () => together(onlineScreen)),
             button('How to play', () => helpScreen()),
             button('Settings', () => settingsScreen())),
           h('p', { class: 'fine' }, title.date)),
@@ -112,7 +119,7 @@ export function helpScreen() {
         item('hint', 'Ask for help', 'Press H for a hint. The first two about each clue are free. The third weakens your case, and says so first.'),
         item('seal', 'The Black Ledger', 'Three times tonight a collector will offer each of you a private deal. Every deal weakens the case, and nobody’s vote is read out until the end.'),
         item('lock', 'Name the killer', `${TEXT.chargeHelp} ${TEXT.chargeHead}`)),
-      h('p', { class: 'fine' }, 'With two or more players, three discoveries end a turn. The case saves itself as you play.'),
+      h('p', { class: 'fine' }, 'With two or more players, three discoveries on one shared screen end a turn. Online, everyone walks and searches at once. The case saves itself as you play.'),
     ],
   });
 }

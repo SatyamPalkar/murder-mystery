@@ -20,7 +20,7 @@ export async function voteScreens(round) {
     }, sealed ? `${TEXT.sealed} ${fill(TEXT.pass, { name: game.nameOf(id) })}` : undefined);
   }
   await closing();
-  if (game.solo) await openEnvelope(game.active);
+  if (game.ownScreen) await openEnvelope(game.active);
 }
 
 async function interrupt() {
@@ -51,9 +51,12 @@ function ballot(round, id) {
   });
 }
 
+const stillWriting = () => game.unsealed.length > 0 && game.online && h('p', { class: 'fine' }, `${names(game.unsealed)} ${game.unsealed.length > 1 ? 'are' : 'is'} still choosing. You need not wait.`);
+const names = ids => ids.map(id => game.nameOf(id)).join(' and ');
+
 const closing = () => ask({
   label: 'The Black Ledger', className: 'ledger-look closing', dismissible: false,
-  build: panel => [icon('seal'), h('p', { class: 'lead' }, game.solo ? `${TEXT.sealed} ${TEXT.allSealed}` : TEXT.allSealed), button('Continue', () => panel.close(), { class: 'button primary', 'data-focus': true })],
+  build: panel => [icon('seal'), h('p', { class: 'lead' }, game.unsealed.length ? TEXT.sealed : game.ownScreen ? `${TEXT.sealed} ${TEXT.allSealed}` : TEXT.allSealed), stillWriting(), button('Continue', () => panel.close(), { class: 'button primary', 'data-focus': true })],
 });
 
 /** The end of a turn. */

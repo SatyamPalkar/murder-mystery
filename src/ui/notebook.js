@@ -65,7 +65,7 @@ function evidence(panel) {
     const head = h('button', { type: 'button', class: 'entry-head', 'aria-expanded': 'false', onclick: () => {
       full.hidden = !full.hidden;
       head.setAttribute('aria-expanded', !full.hidden);
-    } }, closeup(id), h('span', { class: 'entry-words' }, h('b', {}, clue.title), h('span', { class: 'entry-place' }, game.roomInfo(clue.room).name), h('span', {}, clue.shortNote)), icon('down'));
+    } }, closeup(id), h('span', { class: 'entry-words' }, h('b', {}, clue.title), h('span', { class: 'entry-place' }, game.roomInfo(clue.room).name, game.online && game.state.foundBy[id] && ` · found by ${game.nameOf(game.state.foundBy[id])}`), h('span', {}, clue.shortNote)), icon('down'));
     return h('li', { class: 'entry' }, head, full);
   });
   return [...loose, h('ul', { class: 'entries' }, items)];

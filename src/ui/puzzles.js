@@ -5,12 +5,14 @@ import { face } from './portrait.js';
 import { clueCard } from './clue.js';
 import { game } from '../case.js';
 import { audio } from '../audio.js';
+import { bus } from '../bus.js';
 
 const CONTROLS = { dials, notes, choice: plates, time: clock };
 
 /** Resolves when the puzzle is put down. If it was solved, the clue it gives is shown first. */
 export async function puzzleScreen(puzzle) {
   audio.play('click');
+  let done = false;
   const result = h('p', { class: 'puzzle-result', role: 'status' });
   const panel = openPanel({
     label: puzzle.title, kind: 'sheet', className: `puzzle puzzle-${puzzle.kind}`,
@@ -19,7 +21,7 @@ export async function puzzleScreen(puzzle) {
 
   async function attempt(answer) {
     const outcome = game.attempt(puzzle.id, answer);
-    if (!outcome) return false;
+    if (!outcome) { beaten(); return false; }
     result.textContent = outcome.text;
     result.classList.toggle('good', outcome.ok);
     panel.el.classList.remove('wrong', 'solved');
@@ -27,13 +29,27 @@ export async function puzzleScreen(puzzle) {
     panel.el.classList.add(outcome.ok ? 'solved' : 'wrong');
     audio.play(outcome.ok ? 'lock_open' : 'wrong');
     if (outcome.ok) {
-      panel.el.append(h('div', { class: 'row solved-row' }, button('Look closer', () => panel.close(outcome.clue), { class: 'button primary' })));
-      panel.el.querySelector('.solved-row button').focus();
+      done = true;
+      lookCloser(outcome.clue);
     }
     return outcome.ok;
   }
+  function lookCloser(clue) {
+    panel.el.append(h('div', { class: 'row solved-row' }, button('Look closer', () => panel.close(clue), { class: 'button primary' })));
+    panel.el.querySelector('.solved-row button').focus();
+  }
+  /** Online, a friend may have the answer first. */
+  function beaten() {
+    if (done || !game.state.solved.has(puzzle.id)) return;
+    done = true;
+    result.textContent = `${game.nameOf(game.state.foundBy[puzzle.clue])} has worked it out.`;
+    panel.el.classList.add('solved');
+    lookCloser(game.clue(puzzle.clue));
+  }
+  bus.on('online:case', beaten);
 
   const clue = await panel.closed;
+  bus.off('online:case', beaten);
   if (game.found.has(puzzle.clue)) await clueCard(clue || game.clue(puzzle.clue), { isNew: true });
 }
 

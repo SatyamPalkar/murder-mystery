@@ -21,28 +21,41 @@ export class Table {
       if (block) Object.defineProperty(window, 'localStorage', { get() { throw new Error('Storage is blocked'); } });
       else try { if (!sessionStorage.started) { sessionStorage.started = 1; for (const [k, v] of Object.entries(entries)) localStorage.setItem(k, v); } } catch { /* a sandboxed frame has no storage */ }
     }, [kept, blockStorage]);
+    if (this.broker) await this.context.addInitScript(port => { window.BLACKMERE_BROKER = { host: '127.0.0.1', port, path: '/', secure: false, config: { iceServers: [] } }; }, this.broker);
+    // Several browsers draw at once without a graphics card, so each draws at most fifteen times a second and is given more time.
+    if (this.broker) await this.context.addInitScript(() => {
+      const real = requestAnimationFrame.bind(window); let due = [], last = 0, asked = false;
+      const frame = t => { asked = false; if (t - last < 60) return ask(); last = t; const now = due; due = []; for (const [, f] of now) f(t); };
+      const ask = () => { if (!asked) { asked = true; real(frame); } };
+      let id = 0;
+      window.requestAnimationFrame = f => { due.push([++id, f]); ask(); return id; };
+      window.cancelAnimationFrame = i => { due = due.filter(d => d[0] !== i); };
+    });
     this.page = await this.context.newPage();
-    this.page.setDefaultTimeout(8000);
+    this.page.setDefaultTimeout(this.broker ? 20000 : 8000);
     this.page.on('pageerror', e => this.problems.push(e.message));
-    this.page.on('console', m => { if (m.type() === 'error') this.problems.push(m.text()); });
-    this.page.on('request', r => { if (/\/figures\//.test(r.url())) this.problems.push(`Loaded the portrait painter: ${r.url()}`); if (!r.url().startsWith(this.url) && !/^(data|blob):/.test(r.url())) this.problems.push(`Asked for ${r.url()}`); });
-    await this.page.goto(this.url + path);
-    this.view = path === '/' ? this.page : this.page.frames()[1];
+    this.page.on('console', m => { if (m.type() === 'error') this.problems.push(`${m.text()} ${m.location().url || ''}`); });
+    this.page.on('request', r => { if (/\/figures\//.test(r.url())) this.problems.push(`Loaded the portrait painter: ${r.url()}`); if (!r.url().startsWith(this.url) && !(this.broker && r.url().startsWith(`http://127.0.0.1:${this.broker}/`)) && !/^(data|blob):/.test(r.url())) this.problems.push(`Asked for ${r.url()}`); });
+    await this.page.goto(this.url + path, { timeout: 60000 });
+    this.view = /^\/(#|$)/.test(path) ? this.page : this.page.frames()[1];
     await this.loaded();
   }
   loaded() { return this.view.waitForSelector('#loading', { state: 'detached', timeout: 45000 }); }
   async reload() { await this.page.reload(); await this.loaded(); }
 
   /** Runs one named check, takes a picture, and carries on whatever happens. */
-  async check(name, play, { shot = true } = {}) {
+  async check(name, play, { shot = true, on = this } = {}) {
     let status = 'pass', detail = '';
     try { await play(); } catch (error) { status = 'fail'; detail = error.message.replace(/\s*\n\s*/g, ' ').slice(0, 240); }
-    this.results.push({ group: this.group, name, status, detail, screenshot: shot ? await this.picture() : null });
+    this.note({ name, status, detail, screenshot: shot ? await this.picture(on) : null });
   }
-  async picture() {
-    const file = `${this.part}-${String(++this.count).padStart(2, '0')}.jpg`, { width, height } = SIZES[this.size];
-    await this.page.waitForTimeout(450);
-    const cdp = await this.context.newCDPSession(this.page);
+  note(result) { const r = { group: this.group, ...result }; this.results.push(r); this.tell(r); }
+  /** Another player, on a device of their own. */
+  friend() { const f = new Table({ ...this, context: null }); (this.friends ||= []).push(f); return f; }
+  async picture(on = this) {
+    const file = `${this.part}-${String(++this.count).padStart(2, '0')}.jpg`, { width, height } = SIZES[on.size];
+    await on.page.waitForTimeout(450);
+    const cdp = await on.context.newCDPSession(on.page);
     const { data } = await cdp.send('Page.captureScreenshot', { format: 'jpeg', quality: 78, clip: { x: 0, y: 0, width, height, scale: PICTURE_WIDTH / width } });
     await cdp.detach();
     await writeFile(join(this.shots, file), Buffer.from(data, 'base64'));
@@ -50,8 +63,9 @@ export class Table {
   }
   async finish() {
     const harmless = m => /focus-without-user-activation/.test(m) || (this.expectMissing && /404/.test(m));
+    for (const f of this.friends || []) { this.problems.push(...f.problems); await f.context?.close(); }
     const problems = [...new Set(this.problems)].filter(m => !harmless(m)).map(m => m.split('\n')[0]);
-    this.results.push({ group: this.group, name: 'Nothing went wrong behind the scenes, and nothing was fetched from another site', status: problems.length ? 'fail' : 'pass', detail: problems.slice(0, 3).join(' | '), screenshot: null });
+    this.note({ name: 'Nothing went wrong behind the scenes, and nothing was fetched from another site', status: problems.length ? 'fail' : 'pass', detail: problems.slice(0, 3).join(' | '), screenshot: null });
     await this.context?.close();
   }
 

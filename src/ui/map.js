@@ -13,6 +13,7 @@ export function mapScreen() {
       const room = ({ id, name }) => {
         const seen = game.visited.has(id), here = game.room === id;
         const people = seen ? game.story.guests.filter(g => game.guestRoom(g.id) === id).map(g => g.name.split(' ')[0]) : [];
+        if (game.online) people.push(...game.ids.filter(i => i !== game.active && game.roomOf(i) === id).map(i => game.nameOf(i)));
         return h('button', {
           type: 'button', class: `map-room map-${id} ${here ? 'here' : ''} ${seen ? 'seen' : ''}`, disabled: !seen || here, 'data-focus': here,
           style: seen ? { 'background-image': `linear-gradient(rgba(8,13,26,.25), rgba(8,13,26,.82)), url(art/rooms/${id}.jpg)` } : {},

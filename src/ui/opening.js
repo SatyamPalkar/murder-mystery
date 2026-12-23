@@ -56,7 +56,7 @@ export function ruleCard() {
       icon('seal'), h('h2', {}, 'The Black Ledger'),
       h('p', {}, game.solo ? TEXT.ruleSolo : fill(TEXT.rule, { target: NUMBERS.freeMarksPerPlayer * game.ids.length })),
       h('p', {}, TEXT.harmRule),
-      button(game.solo ? 'Begin' : `${game.nameOf(game.active)} takes the lantern`, () => panel.close(), { class: 'button primary', 'data-focus': true }),
+      button(game.ownScreen ? 'Begin' : `${game.nameOf(game.active)} takes the lantern`, () => panel.close(), { class: 'button primary', 'data-focus': true }),
     ],
   });
 }

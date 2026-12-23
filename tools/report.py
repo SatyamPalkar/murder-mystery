@@ -48,5 +48,6 @@ img{{display:block;max-width:100%;max-height:420px;margin-top:9px;border:1px sol
 </main><script>{{const all=document.querySelector('#all'),spoil=document.querySelector('#spoil');
 all.onclick=()=>{{const on=all.getAttribute('aria-pressed')!=='true';all.setAttribute('aria-pressed',on);document.querySelectorAll('details').forEach(d=>d.open=on||d.dataset.bad==='1')}};
 spoil.onclick=()=>{{const on=document.body.classList.toggle('spoil');spoil.setAttribute('aria-pressed',on)}}}}</script></body></html>'''
+(root / 'report').mkdir(exist_ok=True)
 (root / 'report/index.html').write_text(page)
 print(dict(count), len(page) // 1024, 'KB')

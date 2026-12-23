@@ -47,7 +47,7 @@ function bookPage(page, { parts, last }, at, total) {
     build: panel => {
       let hurry = false;
       const onward = last
-        ? h('div', { class: 'row' }, button('Title', () => panel.close('title')), button('New case', () => panel.close('new'), { class: 'button primary' }))
+        ? h('div', { class: 'row' }, button('Title', () => panel.close('title')), button(game.online ? 'Back to the table' : 'New case', () => panel.close('new'), { class: 'button primary' }))
         : h('div', { class: 'row' }, h('p', { class: 'fine' }, `Page ${at} of ${total - 1}`), button('Continue', () => (hurry ? panel.close() : rush()), { class: 'button primary', 'data-focus': true }));
       const all = parts.flat().filter(Boolean);
       const rush = () => { hurry = true; for (const p of all) p.classList.add('told'); };
@@ -95,7 +95,7 @@ function fatePage({ rows, line }) {
     told('div', { class: 'debts', role: 'table', 'aria-label': 'The debts' },
       h('div', { role: 'row', class: 'debt head' }, ['Detective', 'Ledger', 'Charge', 'Dawn', 'Owes'].map(t => h('span', { role: 'columnheader' }, t))),
       rows.map(r => h('div', { role: 'row', class: `debt ${r.fate}` }, h('span', { role: 'cell' }, r.name), [owes(r.ledger), noChange(r.signed), noChange(r.dawn), owes(r.marks)].map(v => h('span', { role: 'cell' }, v))))),
-    rows.map(r => told('div', { class: `fate-row ${r.fate}`, 'data-pause': 900, 'data-sound': 'seal' }, face(r.id, { expr: r.fate === 'owned' ? 'shaken' : 'calm' }), h('b', {}, r.name), h('span', {}, FATES[r.fate]))),
+    rows.map(r => told('div', { class: `fate-row ${r.fate}`, 'data-pause': 900, 'data-sound': 'seal' }, face(r.id), h('b', {}, r.name), h('span', {}, FATES[r.fate]))),
     told('p', { class: 'lead' }, line),
   ] };
 }

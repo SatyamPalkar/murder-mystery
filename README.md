@@ -1,10 +1,22 @@
 # murder-mystery
 
-**Death at Blackmere** (Nightfall Mysteries, Case No. 001) is a murder mystery for one to four players on one screen. A storm has cut off a Cornish manor in 1932, the host is dead, and somebody has bought your debts. Walk the rooms, collect clues, question three guests, vote in the Black Ledger, and name the killer.
+**Death at Blackmere** (Nightfall Mysteries, Case No. 001) is a murder mystery for one to four players, on one screen or online with friends. A storm has cut off a Cornish manor in 1932, the host is dead, and somebody has bought your debts. Walk the rooms, collect clues, question three guests, vote in the Black Ledger, and name the killer.
 
 > The files in `design/`, `src/data/` and `AGENTS.md` give away the solution.
 
 ## Play it
+
+**https://satyampalkar.github.io/murder-mystery/**
+
+To play with friends, each on their own device:
+
+1. Choose “Play online with friends”, type your name and press “Start a table”.
+2. Press “Copy the invitation” and send it to up to three friends. They can also type the five-letter code.
+3. Everyone chooses a detective, and whoever started the table presses “Begin”.
+
+Whoever started the table must keep the game open: their browser holds the case. If somebody loses the connection or closes the page, they can go back to the case from the title screen. The browsers talk to each other directly. [PeerJS](https://peerjs.com)'s free public service introduces them, and passes the messages on when a direct line is not possible.
+
+## Run it yourself
 
 There is nothing to build. Serve this folder and open the address it prints:
 
@@ -18,12 +30,12 @@ Then go to http://localhost:8000. Opening `index.html` as a file does not work, 
 
 | Folder | What it holds |
 | --- | --- |
-| `src/` | the game: `case.js` (rules and saves), `data/` (story), `world/` (rooms, people, light, camera), `ui/` (screens) |
+| `src/` | the game: `case.js` (rules and saves), `data/` (story), `world/` (rooms, people, light, camera), `ui/` (screens), `net/` (online play) |
 | `art/` | rooms, portraits and the people's walking and idle frames |
 | `design/` | notes on the story, the rules, the art and the engine. Start with `design/tech.md` |
 | `tests/` | rule and story tests, and full playthroughs in a browser |
 | `tools/` | `cast/` renders the 3D people, `bake.mjs` bakes the props, `report.py` makes a page of the test results |
-| `vendor/` | Phaser, and licences for what the game is built on |
+| `vendor/` | Phaser, PeerJS, and licences for what the game is built on |
 
 ## Tests
 
@@ -32,8 +44,8 @@ node --test tests/*.test.mjs
 PLAYWRIGHT=/path/to/playwright-core/index.mjs node tests/browser.mjs
 ```
 
-The second one needs `playwright-core` and Chrome (set `CHROME` if it is not at `/usr/bin/google-chrome`). It writes `tests/results.json` and screenshots to `tests/shots/`.
+The second one needs `playwright-core` and Chrome (set `CHROME` if it is not at `/usr/bin/google-chrome`), and the `peer` package for the online parts (set `PEER` to its `dist/module.mjs`). It writes `tests/results.json` and screenshots to `tests/shots/`.
 
 ## Credits
 
-Made with [Phaser 3](https://phaser.io), © Phaser Studio Inc. and contributors. People based on [Microsoft Rocketbox avatars](https://github.com/microsoft/Microsoft-Rocketbox), © Microsoft. Both under the MIT licence.
+Made with [Phaser 3](https://phaser.io), © Phaser Studio Inc. and contributors, and [PeerJS](https://peerjs.com), © Michelle Bu and Eric Zhang. People based on [Microsoft Rocketbox avatars](https://github.com/microsoft/Microsoft-Rocketbox), © Microsoft. All under the MIT licence.

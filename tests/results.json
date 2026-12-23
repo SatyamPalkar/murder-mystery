@@ -208,6 +208,342 @@
   "screenshot": null
  },
  {
+  "part": "online-two",
+  "group": "Playing online",
+  "name": "A friend joins by the code, and each chooses a detective",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/online-two-01.jpg"
+ },
+ {
+  "part": "online-two",
+  "group": "Playing online",
+  "name": "The case begins on both screens, with different private letters",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/online-two-02.jpg"
+ },
+ {
+  "part": "online-two",
+  "group": "Playing online",
+  "name": "Each sees the other in the room, by name",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/online-two-03.jpg"
+ },
+ {
+  "part": "online-two",
+  "group": "Playing online",
+  "name": "When one walks, the other sees it",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/online-two-04.jpg"
+ },
+ {
+  "part": "online-two",
+  "group": "Playing online",
+  "name": "A clue one finds is in the other’s case book, with a note of who found it",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/online-two-05.jpg"
+ },
+ {
+  "part": "online-two",
+  "group": "Playing online",
+  "name": "They can be in different rooms at once, and each is told where the other is",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/online-two-06.jpg"
+ },
+ {
+  "part": "online-two",
+  "group": "Playing online",
+  "name": "What one says is heard by the other",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/online-two-07.jpg"
+ },
+ {
+  "part": "online-two",
+  "group": "Playing online",
+  "name": "The first vote opens on both screens at once, in private",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/online-two-08.jpg"
+ },
+ {
+  "part": "online-two",
+  "group": "Playing online",
+  "name": "One can seal a vote and walk on while the other still chooses",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/online-two-09.jpg"
+ },
+ {
+  "part": "online-two",
+  "group": "Playing online",
+  "name": "Then the other seals theirs, and both walk on",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/online-two-10.jpg"
+ },
+ {
+  "part": "online-two",
+  "group": "Playing online",
+  "name": "Nothing went wrong behind the scenes, and nothing was fetched from another site",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "part": "online-return",
+  "group": "Playing online",
+  "name": "A host and a friend can both go back to their case later",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/online-return-01.jpg"
+ },
+ {
+  "part": "online-return",
+  "group": "Playing online",
+  "name": "The friend’s screen fits a phone",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "part": "online-return",
+  "group": "Playing online",
+  "name": "A friend who reloads the page can come straight back",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/online-return-02.jpg"
+ },
+ {
+  "part": "online-return",
+  "group": "Playing online",
+  "name": "What a friend finds after coming back still counts",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/online-return-03.jpg"
+ },
+ {
+  "part": "online-return",
+  "group": "Playing online",
+  "name": "If the host reloads, the friend is told, and is reconnected by itself",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/online-return-04.jpg"
+ },
+ {
+  "part": "online-return",
+  "group": "Playing online",
+  "name": "A clue found while the line was down reaches the host",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/online-return-05.jpg"
+ },
+ {
+  "part": "online-return",
+  "group": "Playing online",
+  "name": "Somebody else can take the place of a player who has left",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/online-return-06.jpg"
+ },
+ {
+  "part": "online-return",
+  "group": "Playing online",
+  "name": "A wrong code is explained",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/online-return-07.jpg"
+ },
+ {
+  "part": "online-return",
+  "group": "Playing online",
+  "name": "Leaving the table brings back the case kept on this device",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/online-return-08.jpg"
+ },
+ {
+  "part": "online-return",
+  "group": "Playing online",
+  "name": "Nothing went wrong behind the scenes, and nothing was fetched from another site",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "part": "online-end",
+  "group": "Playing online",
+  "name": "Three players go back to a case that is nearly solved",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/online-end-01.jpg"
+ },
+ {
+  "part": "online-end",
+  "group": "Playing online",
+  "name": "Asking to name the killer opens the last vote for everyone",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/online-end-02.jpg"
+ },
+ {
+  "part": "online-end",
+  "group": "Playing online",
+  "name": "Whoever asked waits until every vote is in",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/online-end-03.jpg"
+ },
+ {
+  "part": "online-end",
+  "group": "Playing online",
+  "name": "If somebody leaves without voting, the others can go on without them",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/online-end-04.jpg"
+ },
+ {
+  "part": "online-end",
+  "group": "Playing online",
+  "name": "A friend signs the charge, and the ending opens for everyone",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/online-end-05.jpg"
+ },
+ {
+  "part": "online-end",
+  "group": "Playing online",
+  "name": "Everyone reads the same votes at the end",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/online-end-06.jpg"
+ },
+ {
+  "part": "online-end",
+  "group": "Playing online",
+  "name": "Both can go back to the same table for another case",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/online-end-07.jpg"
+ },
+ {
+  "part": "online-end",
+  "group": "Playing online",
+  "name": "Nothing went wrong behind the scenes, and nothing was fetched from another site",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "part": "online-wrong",
+  "group": "Playing online",
+  "name": "A friend opens the invitation link and finds the code already filled in",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/online-wrong-01.jpg"
+ },
+ {
+  "part": "online-wrong",
+  "group": "Playing online",
+  "name": "The table fits a phone, with the code and the invitation",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/online-wrong-02.jpg"
+ },
+ {
+  "part": "online-wrong",
+  "group": "Playing online",
+  "name": "Someone who joins late can take an empty chair in a case that has begun",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/online-wrong-03.jpg"
+ },
+ {
+  "part": "online-wrong",
+  "group": "Playing online",
+  "name": "Talking and the case book fit a phone",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/online-wrong-04.jpg"
+ },
+ {
+  "part": "online-wrong",
+  "group": "Playing online",
+  "name": "The host signs a wrong charge, and both read that it did not hold",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/online-wrong-05.jpg"
+ },
+ {
+  "part": "online-wrong",
+  "group": "Playing online",
+  "name": "Both can go on looking after it",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/online-wrong-06.jpg"
+ },
+ {
+  "part": "online-wrong",
+  "group": "Playing online",
+  "name": "Nothing went wrong behind the scenes, and nothing was fetched from another site",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "part": "online-four",
+  "group": "Playing online",
+  "name": "Four players sit down together",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/online-four-01.jpg"
+ },
+ {
+  "part": "online-four",
+  "group": "Playing online",
+  "name": "A fifth is turned away",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "part": "online-four",
+  "group": "Playing online",
+  "name": "All four read their letters and walk into the hall",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/online-four-02.jpg"
+ },
+ {
+  "part": "online-four",
+  "group": "Playing online",
+  "name": "Every screen is readable, with nothing too small to press",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/online-four-03.jpg"
+ },
+ {
+  "part": "online-four",
+  "group": "Playing online",
+  "name": "The table still fits a phone held sideways",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/online-four-04.jpg"
+ },
+ {
+  "part": "online-four",
+  "group": "Playing online",
+  "name": "Nothing went wrong behind the scenes, and nothing was fetched from another site",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
   "part": "talking",
   "group": "Questioning the guests",
   "name": "Clicking Vera starts a conversation with her portrait",
@@ -1553,6 +1889,83 @@
   "screenshot": null
  },
  {
+  "group": "Playing online",
+  "name": "2 players on their own screens can solve the case, and all reach the same ending",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "Playing online",
+  "name": "3 players on their own screens can solve the case, and all reach the same ending",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "Playing online",
+  "name": "4 players on their own screens can solve the case, and all reach the same ending",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "Playing online",
+  "name": "Players can be in different rooms, and each opens their own way",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "Playing online",
+  "name": "Nobody runs out of actions or waits for a turn",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "Playing online",
+  "name": "A guest’s copy never holds how the others voted, their envelopes or their notes",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "Playing online",
+  "name": "A vote holds up only the charge, and someone who has left can be sealed for",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "Playing online",
+  "name": "Every player is shown the verdict on a wrong charge, once",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "Playing online",
+  "name": "The host can close the game and take the case up again where it was",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "Playing online",
+  "name": "A copy that makes no sense is refused",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "Playing online",
+  "name": "The case this browser had of its own is left alone, and is back afterwards",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
   "group": "The Black Ledger adds up",
   "name": "If everyone puts the receipt back, everyone is better off and the case is unharmed",
   "status": "pass",
@@ -1788,6 +2201,13 @@
   "name": "Every room picture is in the game folder",
   "status": "pass",
   "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "Not tested",
+  "name": "Playing online between different homes",
+  "status": "not_tested",
+  "detail": "The browsers were separate, but on one computer and with an introduction service of their own, not over the internet.",
   "screenshot": null
  },
  {

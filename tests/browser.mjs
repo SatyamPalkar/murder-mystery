@@ -14,10 +14,11 @@ import { Table } from './browser-table.mjs';
 
 const HERE = fileURLToPath(new URL('.', import.meta.url)), ROOT = join(HERE, '..'), SHOTS = join(HERE, 'shots');
 const PLAYWRIGHT = process.env.PLAYWRIGHT || '/home/user/tools/node_modules/playwright-core/index.mjs';
+const PEER = process.env.PEER || '/home/user/tools/node_modules/peer/dist/module.mjs'; // introduces the browsers to each other, as the public broker does for players
 const CHROME = process.env.CHROME || '/usr/bin/google-chrome';
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.json': 'application/json' };
 // The strictest rules the game has to live with: nothing but its own files.
-const POLICY = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; font-src 'none'";
+const POLICY = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' http://127.0.0.1:* ws://127.0.0.1:*; font-src 'none'";
 const AT_ONCE = 3;
 
 const serve = () => new Promise(resolve => {
@@ -34,15 +35,22 @@ const serve = () => new Promise(resolve => {
   server.listen(0, () => resolve(server));
 });
 
+async function startBroker() {
+  const { PeerServer } = await import(PEER);
+  return new Promise(resolve => { const holder = {}; PeerServer({ port: 0, path: '/', host: '127.0.0.1' }, http => { holder.port = http.address().port; holder.close = () => { http.closeAllConnections?.(); http.close(); }; resolve(holder); }); });
+}
+
 async function runPart(name) {
   const { chromium } = await import(PLAYWRIGHT);
   const server = await serve(), results = [];
-  const browser = await chromium.launch({ executablePath: CHROME, args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-  const table = new Table({ browser, results, part: name, group: parts[name].group, shots: SHOTS, url: `http://localhost:${server.address().port}` });
-  try { await parts[name].play(table); } catch (error) { results.push({ group: parts[name].group, name: 'The whole part ran to the end', status: 'fail', detail: error.message.split('\n')[0], screenshot: null }); }
+  const browser = await chromium.launch({ executablePath: CHROME, args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--disable-features=WebRtcHideLocalIpsWithMdns', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows'] });
+  const broker = parts[name].online && await startBroker();
+  const table = new Table({ browser, results, part: name, group: parts[name].group, shots: SHOTS, url: `http://localhost:${server.address().port}`, broker: broker?.port, tell: process.send ? () => {} : r => console.log(`${r.status === 'pass' ? 'pass' : 'FAIL'}  ${r.name}${r.detail ? `  (${r.detail})` : ''}`) });
+  try { await parts[name].play(table); } catch (error) { table.note({ name: 'The whole part ran to the end', status: 'fail', detail: error.message.split('\n')[0], screenshot: null }); }
   await table.finish();
   await browser.close();
   server.close();
+  broker?.close();
   return results;
 }
 
@@ -79,8 +87,8 @@ const [first, ...others] = process.argv.slice(2), again = first === 'again';
 await mkdir(SHOTS, { recursive: true });
 if (first && !again) {
   const results = await runPart(first);
-  if (process.send) process.send(results);
-  else for (const r of results) console.log(`${r.status === 'pass' ? 'pass' : 'FAIL'}  ${r.name}${r.detail ? `  (${r.detail})` : ''}`);
+  if (process.send) await new Promise(sent => process.send(results, sent));
+  process.exit(); // the broker keeps timers of its own
 } else {
   const names = again ? others : Object.keys(parts);
   if (!again) { await rm(SHOTS, { recursive: true, force: true }); await mkdir(SHOTS); }

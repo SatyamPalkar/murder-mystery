@@ -7,10 +7,12 @@ import { applySettings } from './settings.js';
 import { game } from '../case.js';
 import { bus } from '../bus.js';
 import { world } from '../world/index.js';
+import { online } from '../net/online.js';
+import { connectOnline } from './online.js';
 
 export function startUI() {
   const root = document.getElementById('ui');
-  const actions = Object.fromEntries(['hint', 'map', 'notebook', 'menu', 'endTurn', 'charge'].map(name => [name, () => director[name]()]));
+  const actions = Object.fromEntries(['hint', 'map', 'notebook', 'menu', 'endTurn', 'charge', 'chat'].map(name => [name, () => director[name]()]));
   const hud = createHud({ ...actions, interact: () => world.interact() });
   const director = createDirector(hud);
   const layers = h('div', { class: 'layers' });
@@ -24,16 +26,18 @@ export function startUI() {
   bus.on('inspect', ({ id }) => director.inspect(id));
   bus.on('talk', ({ id }) => director.talk(id));
   bus.on('room', ({ id }) => {
-    const { first, later } = game.roomInfo(id), seen = game.visited.has(id);
+    const { first, later } = game.roomInfo(id), seen = game.beenTo(id);
     game.enterRoom(id);
     hud.say(seen ? later : first);
     director.arrive();
   });
 
-  const keys = { n: 'notebook', m: 'map', h: 'hint', escape: 'menu' };
+  connectOnline(root, hud, () => director.remote());
+
+  const keys = { n: 'notebook', m: 'map', h: 'hint', escape: 'menu', t: 'chat' };
   addEventListener('keydown', e => {
     const action = keys[e.key.toLowerCase()];
-    if (!action || anyPanel() || !director.idle || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (!action || (action === 'chat' && !online.active) || anyPanel() || !director.idle || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
     e.preventDefault();
     director[action]();
   });

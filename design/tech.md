@@ -79,3 +79,14 @@ Audio: `audio.unlock()`, `audio.play(name)`, `audio.room(id)`, `audio.duck(on)`,
 DOM: `index.html` has `<div id="game">` (canvas) and `<div id="ui">` (everything C renders), loads `style.css`, vendor Phaser as a plain script, then `src/main.js` as a module. `main.js` imports world, `src/ui/index.js` (`export function startUI()`), and audio, exposing `window.__game = {game, world, audio, bus}` for tests.
 Portraits: `art/portraits/<id>-<expr>-<n>.webp`, n: 0 rest, 1 mouth open, 2 blink. 400x480 at 1.5x. Baked offline, never at run time.
 Everything must work from a plain static host under a content policy that allows only the page's own files, inline styles, data: and blob: images. No external fonts, no eval. Local storage may throw. The page runs in a sandboxed frame: no alert, confirm or prompt.
+
+## Online play
+
+Added so that friends can play on their own devices. Everybody walks at once, there are no turns, and there is one case book. Votes are private on each screen and hold up only the charge.
+
+- `src/net/link.js` opens the lines (PeerJS 1.5.5, WebRTC, the public broker at 0.peerjs.com). `src/net/online.js` is the table: who is there, what is sent, coming back after a drop. `src/ui/online.js` has the screens.
+- The browser that starts the table is the host and keeps the true case (`blackmere-online-v1`). A guest has a copy: what they do happens on their own screen at once, goes to the host, and the host's answer replaces the copy.
+- `case.js` knows `online`, `seat` (whose screen this is) and `seats` (what each player has seen). `pack(seat)` leaves out what the others voted, their envelopes and their notes.
+- Whatever arrives is checked before use: a guest may only call the commands listed in `COMMANDS`, and only for their own detective.
+- A page inside claude.ai may not open such lines, so online play works on the public site, not in the Artifact.
+- To test: `node tests/browser.mjs online-two` (also `online-return`, `online-end`, `online-wrong`, `online-four`) plays with several browsers and a broker of its own.

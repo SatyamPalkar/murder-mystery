@@ -15,7 +15,7 @@ export function mountPanels(host, others) {
   behind = others;
   addEventListener('keydown', onKey);
   document.addEventListener('visibilitychange', () => {
-    if (!document.hidden || game.solo) return;
+    if (!document.hidden || game.ownScreen) return;
     for (const panel of [...stack].reverse()) if (panel.secret) panel.close(HIDDEN);
   });
 }

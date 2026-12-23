@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { SAVE_KEY } from '../src/case.js';
 import { readFileSync } from 'node:fs';
-import { newTable, investigate, meetEveryone, settle, charge } from './play.mjs';
+import { newTable, investigate, meetEveryone, settle, charge, open, memory, CAST } from './play.mjs';
 import * as story from '../src/data/story.js';
 import { TEXT } from '../src/data/rules.js';
 import { SIZES } from './browser-table.mjs';
@@ -40,7 +40,7 @@ async function carryOnTo(t, goal, choice) {
     const panel = t.view.locator('.layer:not(.leaving) > .panel').and(t.view.getByLabel(label, { exact: true }));
     const ballot = t.view.locator('.layer:not(.leaving) .ballot');
     if (await ballot.count()) await t.hold(ballot.getByRole('button', { name: choice }));
-    else if (label) await panel.getByRole('button', { name: /^(I am|Go on|Close|Continue)/ }).first().click({ timeout: 1000 }).catch(() => {});
+    else if (label) await panel.getByRole('button', { name: /^(I am|Go on|Close|Continue)/ }).first().click({ timeout: t.broker ? 5000 : 1000 }).catch(() => {});
     await t.page.waitForTimeout(150);
   }
   assert.equal(await top(t), goal);
@@ -62,6 +62,55 @@ async function readOnTo(t, goal) {
 }
 /** Nine clues in the book and everything else a charge needs, with every staged moment over. */
 const ready = (players, room) => saved(players, { stopAt: 9 }, g => { meetEveryone(g); for (const e of g.story.events) g.finishEvent(e.id); settle(g); g.enterRoom(room); });
+
+/** Starts a table on `t` and brings the others to it by its code. seats = [[player, detective, name]], the host first. */
+async function sitDown(t, seats, size = () => 'desktop') {
+  for (const [i, [p, detective, name]] of seats.entries()) {
+    await p.open(size(i));
+    await p.press('Play online with friends');
+    await p.view.getByLabel('Your name').fill(name);
+    if (!i) await p.press('Start a table');
+    else { await p.view.getByLabel('Table code').fill(await t.view.evaluate(() => document.querySelector('.table-code .code').textContent)); await p.press('Join'); }
+    await p.sees('Who was at dinner?');
+    await p.press(new RegExp(`^${detective}`));
+    await p.sees(`You, ${name}`);
+  }
+}
+/** The opening, each on their own screen. */
+const readOpening = p => (async () => { await p.press('Skip'); await p.sees(/private letter/); await p.press('Fold them away'); await p.press('Begin'); await p.walking(); })();
+/** Clicks a button of the top panel if there is one. Several browsers at once are slow, so a click is given its time. */
+async function clickOn(p, name) { const b = p.top.getByRole('button', { name }).first(); if (await b.count()) await b.click({ timeout: 6000 }).catch(() => {}); }
+/** Closes and continues whatever comes up, until the detective has been free to walk for a moment. */
+async function tapOn(p, choice = /./) {
+  for (let calm = 0, i = 0; calm < 4; i++) {
+    if (i > 160) throw new Error(`Stuck on ${await top(p)}`);
+    const ballot = p.view.locator('.layer:not(.leaving) .ballot');
+    calm = await p.view.evaluate(() => __game.world.scene.controls && !document.querySelector('.layer:not(.leaving)')) ? calm + 1 : 0;
+    if (await ballot.count()) await p.hold(ballot.getByRole('button', { name: choice }).first());
+    else if (!calm) await clickOn(p, /^(Continue|Close|Search on)/);
+    await p.page.waitForTimeout(200);
+  }
+}
+/** Closes whatever comes before a vote, such as an envelope from the vote before. */
+async function toTheVote(p) {
+  for (let i = 0; i < 100 && !await p.view.locator('.layer:not(.leaving) .ballot').count(); i++) { await clickOn(p, 'Close'); await p.page.waitForTimeout(150); }
+  await p.view.locator('.ballot').waitFor();
+}
+/** What each browser keeps of an online case played as far as `then` takes it: the host's first. */
+function savedOnline(players, then) {
+  const ids = CAST.slice(0, players), game = open(memory()), names = ['Sam', 'Maya', 'Noor', 'Theo'], code = 'TABLE', token = i => `player-${i}-of-the-table`;
+  game.newCase(ids.map((id, i) => ({ id, name: names[i] })), { online: true });
+  const each = fn => { for (const id of ids) { game.seat = id; fn(id); } };
+  const settled = () => each(() => settle(game));
+  settled(); each(() => game.enterRoom('hall')); then?.(game, each, settled);
+  each(id => { for (let e; (e = game.unreadEnvelope(id));) game.readEnvelope(e.round, id); });
+  const people = ids.map((seat, i) => ({ key: i, name: names[i], seat, token: i ? token(i) : null }));
+  const keep = k => ({ storage: { 'blackmere-online-v1': JSON.stringify({ v: 1, code, started: true, ...k }), 'blackmere-name': 'x' } });
+  return ids.map((_, i) => keep(i ? { role: 'guest', token: token(i) } : { role: 'host', people, case: game.pack() }));
+}
+const goBack = p => p.press(/^Go back to online case/);
+
+const all = (...jobs) => Promise.all(jobs);
 
 export const parts = {
   'start-computer': { group: 'Starting a case on a computer', async play(t) {
@@ -152,6 +201,189 @@ export const parts = {
       assert.equal(await top(t), 'The missing receipt');
     }, { shot: false });
     await t.check('Holding a choice seals it, and the collector sends an envelope', async () => { await t.hold(t.view.locator('.hold').first()); await t.sees('The collector has left you an envelope.', { exact: false }).catch(async () => { await t.press('Continue'); await t.sees(TEXT.envelope); }); });
+  } },
+
+  'online-two': { group: 'Playing online', online: true, async play(t) {
+    const b = t.friend();
+    await t.check('A friend joins by the code, and each chooses a detective', async () => { await sitDown(t, [[t, 'Ash', 'Sam'], [b, 'Reed', 'Maya']]); await t.sees('Everyone is ready.'); });
+    await t.check('The case begins on both screens, with different private letters', async () => {
+      await t.press(/^Begin with 2/);
+      await all(t.press('Skip'), b.press('Skip')); await all(t.sees(/private letter/), b.sees(/private letter/));
+      const read = p => p.view.locator('.letter').first().textContent();
+      assert.notEqual(await read(t), await read(b));
+      await all(...[t, b].map(async p => { await p.press('Fold them away'); await p.press('Begin'); await p.walking(); }));
+    });
+    await t.check('Each sees the other in the room, by name', async () => {
+      for (const [p, id, name] of [[t, 'reed', 'Maya'], [b, 'ash', 'Sam']]) await p.view.waitForFunction(([i, n]) => __game.world.scene.actors.get(i)?.tag?.text === n && __game.world.scene.actors.get(i).alpha === 1, [id, name]);
+    });
+    await t.check('When one walks, the other sees it', async () => {
+      const seen = () => t.view.evaluate(() => __game.world.scene.actors.get('reed').x), before = await seen();
+      await b.page.keyboard.down('ArrowLeft'); await b.view.waitForFunction(x => __game.world.scene.player.x < x - 80, before); await b.page.keyboard.up('ArrowLeft'); await t.page.waitForTimeout(1500);
+      const now = await seen(), real = await b.view.evaluate(() => __game.world.scene.player.x);
+      assert.ok(now < before - 40, `${before} to ${now}`); assert.ok(Math.abs(now - real) < 12, `${now} for ${real}`);
+    });
+    await t.check('A clue one finds is in the other’s case book, with a note of who found it', async () => {
+      await b.examine('hall_clock'); await closeCard(b);
+      await t.sees('found “The murdered clock” in the entrance hall.');
+      await t.key('n'); await t.sees(/found by Maya/);
+    });
+    await t.key('Escape');
+    await t.check('They can be in different rooms at once, and each is told where the other is', async () => {
+      await t.goThrough('study');
+      await b.sees('Study'); assert.equal(await b.view.evaluate(() => __game.world.scene.roomId), 'hall');
+      await b.view.waitForFunction(() => !__game.world.scene.actors.has('ash'));
+    }, { on: b });
+    await t.check('What one says is heard by the other', async () => {
+      await b.press('Talk'); await b.view.getByLabel('Say something to the others').fill('Look at the clock <b>'); await b.key('Enter');
+      await t.sees('Look at the clock <b>');
+    });
+    await b.key('Escape');
+    await t.check('The first vote opens on both screens at once, in private', async () => {
+      await t.examine('body'); await closeCard(t); await t.examine('torn_silk'); await closeCard(t);
+      await all(t.sees('The missing receipt'), b.sees('The missing receipt'));
+    }, { on: b });
+    await t.check('One can seal a vote and walk on while the other still chooses', async () => {
+      await t.hold(t.view.locator('.ballot .hold').first()); await t.sees('Maya is still choosing. You need not wait.');
+      await b.view.waitForFunction(() => __game.game.state.votes.receipt.ash);
+      assert.equal(await b.game(g => g.state.votes.receipt.ash), 'sealed');
+    });
+    await t.check('Then the other seals theirs, and both walk on', async () => {
+      await b.hold(b.view.locator('.ballot .hold').first());
+await all(tapOn(t), tapOn(b));
+    });
+  } },
+
+  'online-return': { group: 'Playing online', online: true, async play(t) {
+    const b = t.friend(), saves = savedOnline(2);
+    await t.check('A host and a friend can both go back to their case later', async () => {
+      await t.open('desktop', saves[0]); await goBack(t); await t.walking();
+      await b.open('phone', saves[1]); await goBack(b); await b.walking();
+      await t.sees('Entrance hall'); await b.view.waitForFunction(() => __game.world.scene.actors.has('ash'));
+    }, { on: b });
+    await t.check('The friend’s screen fits a phone', async () => { assert.deepEqual(await b.layoutFaults(), []); }, { shot: false });
+    await t.check('A friend who reloads the page can come straight back', async () => {
+      await b.examine('hall_clock'); await closeCard(b); await t.sees('found “The murdered clock” in the entrance hall.');
+      await b.reload(); await t.sees('has left the table.');
+      await goBack(b); await b.walking(); await t.sees('is back.');
+      assert.ok(await b.game(g => g.found.has('hall_clock')));
+    });
+    await t.check('What a friend finds after coming back still counts', async () => {
+      await b.goThrough('cloakroom'); await b.view.evaluate(() => __game.game.inspect('valet_book'));
+      await t.view.waitForFunction(() => __game.game.roomOf('reed') === 'cloakroom');
+    }, { on: b });
+    await t.check('If the host reloads, the friend is told, and is reconnected by itself', async () => {
+      await t.reload(); await b.view.locator('.trouble').waitFor({ state: 'visible' });
+      await goBack(t); await t.walking();
+      await b.view.locator('.trouble').waitFor({ state: 'hidden', timeout: 40000 });
+      assert.ok(await t.game(g => g.found.has('hall_clock')));
+    }, { on: b });
+    await t.check('A clue found while the line was down reaches the host', async () => {
+      await t.reload(); await b.view.locator('.trouble').waitFor({ state: 'visible' });
+      await b.view.evaluate(() => { __game.game.enterRoom('study'); __game.game.inspect('body'); });
+      await goBack(t); await t.view.waitForFunction(() => __game.game.found.has('body'), null, { timeout: 40000 });
+      assert.equal(await t.game(g => g.state.foundBy.body), 'reed');
+    });
+    await t.check('Somebody else can take the place of a player who has left', async () => {
+      await b.open('desktop'); await b.press('Play online with friends'); await b.view.getByLabel('Your name').fill('Theo'); await b.view.getByLabel('Table code').fill('TABLE'); await b.press('Join');
+      await b.sees('Take Maya’s place'); await b.press(/^Reed/); await b.walking();
+      assert.ok(await b.game(g => g.found.has('hall_clock')));
+    }, { on: b });
+    await t.check('A wrong code is explained', async () => {
+      await b.open('phone'); await b.press('Play online with friends'); await b.view.getByLabel('Your name').fill('Theo'); await b.view.getByLabel('Table code').fill('WRONG'); await b.press('Join');
+      await b.sees(/Nobody is waiting under that code/); assert.deepEqual(await b.layoutFaults(), []);
+    }, { on: b });
+    await t.check('Leaving the table brings back the case kept on this device', async () => {
+      await t.key('Escape'); await t.press('Leave the table'); await t.button(/^Go back to online case TABLE/).waitFor();
+      assert.equal(await t.game(g => g.online), false);
+    });
+    t.expectMissing = true;
+  } },
+
+  'online-end': { group: 'Playing online', online: true, async play(t) {
+    const [b, c] = [t.friend(), t.friend()];
+    const saves = savedOnline(3, (g, each, settled) => { g.seat = 'ash'; investigate(g); settled(); meetEveryone(g); for (const e of g.story.events) each(() => g.finishEvent(e.id)); settled(); each(() => g.enterRoom('hall')); });
+    await t.check('Three players go back to a case that is nearly solved', async () => {
+      await t.open('desktop', saves[0]); await goBack(t); await t.walking();
+      await all(...[b, c].map(async (p, i) => { await p.open(i ? 'phone' : 'desktop', saves[i + 1]); await goBack(p); await p.walking(); }));
+      await t.view.waitForFunction(() => __game.world.scene.friends.size === 2);
+    });
+    await t.check('Asking to name the killer opens the last vote for everyone', async () => {
+      await b.press(TEXT.chargeButton); await b.press(TEXT.lastVoteYes);
+      await all(...[t, b, c].map(toTheVote));
+    }, { on: c });
+    await t.check('Whoever asked waits until every vote is in', async () => {
+      const seal = async p => p.hold(p.view.locator('.ballot .hold').first());
+      await seal(b); await b.press('Continue');
+      await b.sees('The book is still open'); await b.sees('is choosing');
+      await seal(t); await t.press('Continue');
+    }, { on: b });
+    await t.check('If somebody leaves without voting, the others can go on without them', async () => {
+      await c.context.close(); c.context = null;
+      await b.press('Go on without them');
+      await carryOnTo(b, TEXT.chargeButton);
+      assert.equal(await t.game(g => g.state.votes.ferry.third), 'keep');
+    }, { on: b });
+    await t.check('A friend signs the charge, and the ending opens for everyone', async () => {
+      await drawUp(b, ...RIGHT); await b.sees(/You sign for all of you/); await sign(b);
+      await all(...[t, b].map(async p => { for (let i = 0; i < 80 && await p.game(g => g.phase) !== 'over'; i++) await p.page.waitForTimeout(200); await p.view.locator('.ending-scene').waitFor({ timeout: 25000 }).catch(async e => { throw new Error(`${p === t ? 'host' : 'friend'} on “${await top(p)}” ${JSON.stringify(await p.game(g => [g.phase, g.next()]))} ${JSON.stringify(await p.view.evaluate(() => [__game.world.moving, __game.world.scene.controls, __game.world.scene.busy]))} ${e.message.slice(0, 40)}`); }); }));
+    });
+    await t.check('Everyone reads the same votes at the end', async () => {
+      const read = async p => { await readOnTo(p, 'The debts'); return p.view.locator('.debts').last().textContent(); };
+      const [one, two] = await all(read(t), read(b)); assert.equal(one, two); assert.doesNotMatch(one, /undefined|NaN/);
+    }, { on: b });
+    await t.check('Both can go back to the same table for another case', async () => {
+      for (const p of [t, b]) { for (let i = 0; i < 12 && !await p.button('Back to the table').isVisible().catch(() => false); i++) { await p.press('Continue'); await p.page.waitForTimeout(250); } await p.press('Back to the table'); await p.sees('Who was at dinner?'); }
+      await t.press('Begin with 2 players'); await all(t.sees('6:40 pm'), b.sees('6:40 pm'));
+    }, { on: b });
+  } },
+
+  'online-wrong': { group: 'Playing online', online: true, async play(t) {
+    const b = t.friend(), [host] = savedOnline(2, (g, each, settled) => { g.seat = 'ash'; investigate(g); settled(); meetEveryone(g); for (const e of g.story.events) each(() => g.finishEvent(e.id)); settled(); each(() => g.enterRoom('hall')); });
+    await t.check('A friend opens the invitation link and finds the code already filled in', async () => {
+      await b.open('phone', { path: '/#join-tabel' }); assert.equal(await b.view.getByLabel('Table code').inputValue(), 'TABEL'); assert.deepEqual(await b.layoutFaults(), []);
+    }, { on: b });
+    await t.check('The table fits a phone, with the code and the invitation', async () => {
+      await b.open('phone'); await b.press('Play online with friends'); await b.view.getByLabel('Your name').fill('Maya'); await b.press('Start a table'); await b.sees('Copy the invitation'); assert.deepEqual(await b.layoutFaults(), []);
+    }, { on: b });
+    await t.check('Someone who joins late can take an empty chair in a case that has begun', async () => {
+      await t.open('desktop', host); await goBack(t); await t.walking();
+      await b.open('phone', { path: '/#join-TABLE' }); await b.view.getByLabel('Your name').fill('Maya'); await b.press('Join'); await b.sees('Take Maya’s place'); assert.deepEqual(await b.layoutFaults(), []);
+      await b.press(/^Reed/); await b.walking();
+    }, { on: b });
+    await t.check('Talking and the case book fit a phone', async () => {
+      await b.press('Talk'); await b.view.getByPlaceholder('Say something to the others').fill('I think it was Iris'); await b.press('Say'); await t.sees(/I think it was Iris/); assert.deepEqual(await b.layoutFaults(), []); await b.press('Close');
+      await b.press('Case book'); await b.sees('found by Sam'); assert.deepEqual(await b.layoutFaults(), []); await b.press('Close');
+    }, { on: b });
+    await t.check('The host signs a wrong charge, and both read that it did not hold', async () => {
+      await callLastVote(t); await all(toTheVote(t), toTheVote(b));
+      await all(...[t, b].map(p => p.hold(p.view.locator('.ballot .hold').last()))); await b.press('Continue');
+      await carryOnTo(t, TEXT.chargeButton); await drawUp(t, 'Iris Bell', RIGHT[1], RIGHT[2]); await sign(t);
+      await all(...[t, b].map(p => p.sees('The charge does not hold'))); await b.sees('The charge was signed by Sam.'); assert.deepEqual(await b.layoutFaults(), []);
+    }, { on: b });
+    await t.check('Both can go on looking after it', async () => {
+      await all(...[t, b].map(async p => { await p.press('Search on'); await p.walking(); })); assert.equal(await b.game(g => g.chargesLeft), 1);
+    });
+  } },
+
+  'online-four': { group: 'Playing online', online: true, async play(t) {
+    const friends = [t.friend(), t.friend(), t.friend()], table = [t, ...friends];
+    await t.check('Four players sit down together', async () => {
+      await sitDown(t, [[t, 'Ash', 'Sam'], [friends[0], 'Reed', 'Maya'], [friends[1], 'Cole', 'Noor'], [friends[2], 'Wren', 'Theo']], i => ['desktop', 'phone', 'tablet', 'sideways'][i]);
+      await t.press(/^Begin with 4/);
+    }, { on: friends[0] });
+    await t.check('A fifth is turned away', async () => {
+      const e = t.friend(); await e.open('phone', { storage: { 'blackmere-name': 'Extra' }, path: '/' }); await e.press('Play online with friends');
+      await e.view.getByLabel('Table code').fill(await t.view.evaluate(() => JSON.parse(localStorage['blackmere-online-v1']).code)); await e.press('Join');
+      await e.sees(/already begun|already has four/); await e.context.close(); e.context = null;
+    }, { shot: false });
+    await t.check('All four read their letters and walk into the hall', async () => {
+      for (const p of table) await readOpening(p);
+      await t.view.waitForFunction(() => __game.world.scene.friends.size === 3, null, { timeout: 25000 });
+    });
+    await t.check('Every screen is readable, with nothing too small to press', async () => { for (const p of table) assert.deepEqual(await p.layoutFaults(), [], p.size); }, { on: friends[0] });
+    await t.check('The table still fits a phone held sideways', async () => {
+      await friends[2].view.waitForFunction(() => { const { player: p, cameras } = __game.world.scene, v = cameras.main.worldView; return p.x > v.x && p.x < v.right && p.y > v.y + 150 && p.y < v.bottom; });
+    }, { on: friends[2] });
   } },
 
   talking: { group: 'Questioning the guests', async play(t) {
@@ -546,6 +778,7 @@ async function moments(t, list) {
 
 const later = (name, detail) => ({ group: 'Not tested', name, status: 'not_tested', detail, screenshot: null });
 export const notTested = [
+  later('Playing online between different homes', 'The browsers were separate, but on one computer and with an introduction service of their own, not over the internet.'),
   later('Playing on a real phone or tablet', 'Phone sizes and touch were imitated in Chrome on a computer.'),
   later('Safari, Firefox and Edge', 'Only Chrome was available.'),
   later('How the sound and music actually sound', 'The tests cannot listen.'),

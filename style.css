@@ -624,3 +624,55 @@ input[type='range'] { flex: 1; min-width: 0; height: 44px; accent-color: var(--g
 .still *, .still *::before, .still *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 .still .hold.holding > .hold-fill { transition: transform var(--hold) linear !important; }
 .still .rain { display: none; }
+
+/* ---- playing online ---------------------------------------------------------------------------- */
+.door { max-width: none; gap: 22px; }
+#ui .door header p, #ui .table-head p { max-width: 62ch; }
+.door-name { display: grid; gap: 6px; max-width: 340px; font-size: 15px; color: var(--dim); }
+.door-name input, .code-input, .chat-form input { min-width: 0; width: 100%; min-height: 48px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 3px; background: rgba(6, 10, 21, .7); font-size: 18px; color: var(--ink); user-select: text; -webkit-user-select: text; }
+.door-ways { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.door-ways section { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 18px 20px 20px; border: 1px solid var(--line); border-radius: 5px; background: rgba(12, 19, 36, .88); }
+.door-ways p { flex: 1; color: var(--dim); }
+.join-row { display: flex; gap: 10px; width: 100%; }
+#ui .code-input { flex: 1; font-size: 22px; letter-spacing: .22em; text-transform: uppercase; }
+.table-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 14px 28px; }
+.table-head > div:first-child { flex: 1 1 320px; }
+.table-code { display: grid; grid-template-columns: auto auto; align-items: center; gap: 0 18px; font-size: 14px; color: var(--dim); }
+.table-code .code { grid-row: 2; font-size: 34px; font-weight: 400; line-height: 1.2; letter-spacing: .18em; color: var(--gold-light); user-select: all; -webkit-user-select: all; }
+.table-code .button { grid-row: 1 / 3; grid-column: 2; }
+.detectives.online .seat { padding: 4px 10px 8px; font-size: 16px; }
+.detectives.online .pick:disabled { cursor: default; }
+.hud-party { display: grid; gap: 8px; justify-items: start; }
+.hud-friends { display: flex; flex-direction: column; gap: 6px; }
+.hud-friends:empty { display: none; }
+.friend { display: flex; align-items: center; gap: 8px; padding: 2px 14px 2px 3px; border-radius: 24px; background: rgba(10, 16, 32, .68); line-height: 1.15; }
+.friend .face { width: 36px; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(#3a3f52, #101829); }
+.friend b { display: block; font-weight: 400; font-size: 15px; color: var(--gold-light); }
+.friend small { display: block; font-size: 14px; color: var(--dim); }
+.friend.away { opacity: .6; } .friend.away .face { filter: grayscale(1); }
+.notes { position: absolute; top: calc(84px + var(--safe-t)); left: 50%; transform: translateX(-50%); z-index: 40; display: grid; gap: 8px; justify-items: center; width: min(520px, calc(100% - 28px)); pointer-events: none; }
+#ui .note { padding: 9px 18px; border: 1px solid var(--line); border-radius: 22px; background: rgba(10, 16, 32, .94); font-size: 16px; line-height: 1.35; color: var(--ink); overflow-wrap: anywhere; box-shadow: 0 8px 26px rgba(0, 0, 0, .5); animation: rise .25s var(--ease) both; }
+.note b { font-weight: 400; color: var(--gold-light); }
+#ui .trouble { position: absolute; top: calc(8px + var(--safe-t)); left: 50%; transform: translateX(-50%); z-index: 41; width: max-content; max-width: calc(100% - 28px); padding: 9px 18px; border-radius: 4px; background: var(--wine); color: #fff2dc; font-size: 16px; }
+.chat { display: flex; flex-direction: column; gap: 14px; }
+.chat-log { flex: 1 1 260px; min-height: 160px; overflow: auto; display: flex; flex-direction: column; gap: 8px; user-select: text; -webkit-user-select: text; }
+.chat-log p { max-width: 85%; padding: 8px 14px; border-radius: 4px 14px 14px; background: rgba(216, 180, 106, .1); overflow-wrap: anywhere; }
+.chat-log .mine { align-self: flex-end; border-radius: 14px 4px 14px 14px; background: #22304c; }
+.chat-log b { font-weight: 400; color: var(--gold); }
+.chat-form { display: flex; gap: 10px; }
+.waiting { display: grid; gap: 10px; }
+.waiting li { display: flex; align-items: center; gap: 12px; text-align: left; }
+.waiting .face { width: 48px; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(#3a3f52, #101829); }
+.waiting span { flex: 1; } .waiting b { display: block; font-weight: 400; color: var(--gold-light); } .waiting small { font-size: 15px; color: var(--dim); }
+@media (max-width: 700px) {
+  .door-ways { grid-template-columns: 1fr; }
+  .table-code { width: 100%; grid-template-columns: 1fr auto; }
+  .detectives.online .pick { padding-bottom: 8px; }
+  .detectives.online .seat { padding: 2px 0 0; }
+  .hud-party { grid-column: 1; }
+  .hud-chat { grid-column: 2; }
+}
+@media (max-width: 700px), (max-height: 500px) {
+  .hud-friends { flex-direction: row; }
+  .friend { padding: 2px; } .friend span { display: none; }
+}

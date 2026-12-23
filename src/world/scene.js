@@ -14,6 +14,7 @@ import { Weather } from './weather.js';
 import { Lens } from './camera.js';
 import { input } from './input.js';
 import { hudBoxes, hudDepth, covered } from './frame.js';
+import { online } from '../net/online.js';
 
 const DEPTH = { floor: -10, flat: -3, sign: 5300, mark: -2 };
 const REACH = { stand: 74, object: 96, guest: 124, door: 104 };
@@ -22,6 +23,7 @@ const FORWARD = { front: [0, 1], back: [0, -1], left: [-1, 0], right: [1, 0] };
 const LOOK = 1.7, LOOK_CALM = .8;   // seconds spent on a room's key object on a first visit
 const LOOK_AGAIN = 160; // ms between readings of what the screens cover
 const FOLLOW_GAP = 62;
+const TELL = 90, STILL = 2000; // online, ms between words of where this detective is, moving and standing
 const FONT = '"Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif';
 const between = (v, a, b) => Math.max(a, Math.min(b, v));
 const outside = (x, y, [x0, y0, x1, y1]) => Math.hypot(x - between(x, x0, x1), y - between(y, y0, y1));
@@ -36,6 +38,7 @@ export class WorldScene extends window.Phaser.Scene {
     this.weather = new Weather(this, this.lights2, k => this.lens.shake(k), this.glow);
     this.controls = false; this.wanted = false; this.staging = false; this.busy = false; this.near = null; this.actors = new Map(); this.guestIds = new Set(); this.party = [];
     this.scenery = []; this.glints = []; this.signs = []; this.laid = []; this.trail = [];
+    this.friends = new Set(); this.meeting = new Set(); this.everyone = false; this.sentAt = 0; this.sent = ''; // friends: the other players' detectives in this room
     this.gathered = null; // id -> [x, y] while everybody stands in the hall
     this.hud = []; this.readAt = 0;
     this.input2 = input(this);
@@ -67,7 +70,9 @@ export class WorldScene extends window.Phaser.Scene {
     const way = room.doors[from] || Object.values(room.doors)[0];
     this.party.forEach((id, i) => {
       // The leader comes in first; the others spread out behind, never in front of anyone.
-      const [fx, fy] = FORWARD[way.face], [back, side] = this.party.length > 1 ? [[-34, 0], [20, -1], [26, 1], [64, .25]][i] : [0, 0], lateral = side * 84;
+      // Online each keeps to a place of their own, so that friends who come in together do not stand inside one another.
+      const place = game.online && !this.everyone ? game.ids.indexOf(id) : i;
+      const [fx, fy] = FORWARD[way.face], [back, side] = this.party.length > 1 || game.online ? [[-34, 0], [20, -1], [26, 1], [64, .25]][place] : [0, 0], lateral = side * 84;
       const spot = this.nav.nearest(way.arrive[0] - fx * back + (fx ? 0 : lateral), way.arrive[1] - fy * back * .7 + (fx ? lateral * .6 : 0));
       this.actors.set(id, new Actor(this, id, spots?.[id] || { ...spot, view: way.face }));
     });
@@ -76,7 +81,7 @@ export class WorldScene extends window.Phaser.Scene {
     this.trail = [];
     this.refresh(true);
     this.lens.closeUp(null);
-    const first = !spots && !game.visited.has(roomId);
+    const first = !spots && !game.beenTo(roomId);
     if (first) this.lens.lookAt(room.key, this.calm ? LOOK_CALM : LOOK);
     this.lens.snap(this.player);
     audio.room(roomId);
@@ -93,7 +98,8 @@ export class WorldScene extends window.Phaser.Scene {
   #clear() {
     [...this.scenery, ...this.glints.map(g => g.star), ...this.signs.flatMap(s => [s.text, s.arrow])].forEach(o => o.destroy());
     this.actors.forEach(a => a.destroy());
-    this.scenery = []; this.glints = []; this.signs = []; this.laid = []; this.actors.clear(); this.guestIds.clear();
+    this.friends.forEach(id => this.actors.get(id)?.tag?.destroy());
+    this.scenery = []; this.glints = []; this.signs = []; this.laid = []; this.actors.clear(); this.guestIds.clear(); this.friends.clear();
   }
 
   /** The rooms next door, and whoever is in them, are fetched while the player looks round. */
@@ -113,7 +119,9 @@ export class WorldScene extends window.Phaser.Scene {
 
   /** Who walks: the active detective first, then the rest in seat order. */
   setParty(leader) {
-    const ids = [leader, ...(game.ids || []).filter(id => id !== leader)].filter(id => atlas[id]);
+    // Online, the others are led by their own players, except while everyone stands in the hall.
+    const others = game.online && !this.everyone ? [] : (game.ids || []).filter(id => id !== leader);
+    const ids = [leader, ...others].filter(id => atlas[id]);
     this.party = ids;
   }
 
@@ -257,14 +265,15 @@ export class WorldScene extends window.Phaser.Scene {
     if (ix || iy) { if (p.path) p.halt(); } else [ix, iy] = p.steer();
     p.update(dt, ix, iy, move);
     if (p.stepped) audio.play('step', { floor: this.#floorAt(p.x, p.y) });
-    if (this.gathered) for (const id of this.party.slice(1)) this.actors.get(id).update(dt, ...this.actors.get(id).steer(), drift); else this.#followers(dt, move);
+    if (this.gathered) for (const id of this.party.slice(1)) this.actors.get(id).update(dt, ...this.actors.get(id).steer(), drift); else if (!game.online) this.#followers(dt, move);
+    if (game.online) this.#online(time, dt, drift);
     for (const id of this.guestIds) {
       const a = this.actors.get(id); if (!a) continue;
       a.update(dt, ...a.steer(), drift);
       if (a.stepped) audio.play('step', { floor: this.#floorAt(a.x, a.y), vol: .45 });
       if (this.gathered) { if (!a.path) a.face(a.view0); } else if (!a.path && !a.leaving) { const d = Math.hypot(a.x - p.x, (a.y - p.y) * 1.3); if (d < 185) a.look(p.x, p.y, false); else if (d > 230) a.face(a.view0); }
     }
-    const lanterns = this.party.map((id, i) => { const l = this.actors.get(id).lantern; l.power += ((i ? .34 : .92) * this.lights2.level - l.power) * Math.min(1, dt * 5); l.r = i ? 230 : 400; return l; });
+    const lanterns = [...new Set([...this.party, ...this.friends])].filter(id => this.actors.has(id)).map((id, i) => { const l = this.actors.get(id).lantern; l.power += ((i ? .34 : .92) * this.lights2.level - l.power) * Math.min(1, dt * 5); l.r = i ? 230 : 400; return l; });
     for (const a of this.actors.values()) a.castShadow(this.lights2.strongest(a.x, a.y, lanterns, a.lantern));
     if (time > this.readAt) { this.readAt = time + LOOK_AGAIN; this.#readScreens(); }
     for (const a of this.actors.values()) a.veil += ((this.lens.hides(a.box) ? 0 : 1) - a.veil) * Math.min(1, dt * 6);
@@ -290,6 +299,47 @@ export class WorldScene extends window.Phaser.Scene {
       if (!go && gap < 170 && !a.walking && !p.moving) a.look(p.x, p.y, false);
     });
   }
+
+  /** Online: tells the others where this detective is, and walks theirs to where their players last were. */
+  #online(time, dt, drift) {
+    const p = this.player;
+    if (!this.busy && !this.gathered && time > this.sentAt) {
+      const at = { room: this.roomId, x: Math.round(p.x), y: Math.round(p.y), view: p.wanted }, key = Object.values(at).join();
+      if (key !== this.sent || time > this.sentAt + STILL) { this.sent = key; this.sentAt = time + TELL; bus.emit('at', at); }
+    }
+    if (this.gathered || this.busy) return;
+    for (const [id, at] of online.places) {
+      const a = this.actors.get(id), present = at.room === this.roomId && online.here(id) && id !== p.id;
+      if (present && !a) this.#meet(id);
+      else if (!present && a && this.friends.has(id) && !a.leaving) { a.leaving = true; this.tweens.add({ targets: a, alpha: 0, duration: 300, onComplete: () => this.#part(id, a) }); }
+    }
+    for (const id of [...this.friends]) {
+      const a = this.actors.get(id), at = online.places.get(id), dx = at.x - a.x, dy = at.y - a.y, away = Math.hypot(dx, dy), k = Math.min(1.3, away / 26);
+      if (away > 320) { a.x = at.x; a.y = at.y; }
+      const go = away > 5 && !a.leaving;
+      a.update(dt, go ? dx / away * k : 0, go ? dy / away * k / .78 : 0, drift);
+      if (!go && !a.moving) a.face(at.view);
+      if (a.stepped) audio.play('step', { floor: this.#floorAt(a.x, a.y), vol: .35 });
+      const unit = this.lens.ratio / this.lens.zoom;
+      if (a.saidUntil < time) { a.saidUntil = Infinity; a.tag.setText(game.nameOf(id)); }
+      a.tag.setPosition(a.x, a.box[1] - 4 * unit).setScale(.5 * unit).setAlpha(a.shown * (this.controls || a.saidUntil < Infinity ? .95 : 0));
+    }
+  }
+  async #meet(id) {
+    const { roomId } = this;
+    if (this.meeting.has(id)) return;
+    this.meeting.add(id);
+    try { await load(this.textures, [`sheet:${id}`]); } catch { return; } finally { this.time.delayedCall(500, () => this.meeting.delete(id)); }
+    const at = online.places.get(id);
+    if (this.roomId !== roomId || this.busy || this.gathered || this.actors.has(id) || at?.room !== roomId) return;
+    const a = new Actor(this, id, at); a.alpha = 0; this.tweens.add({ targets: a, alpha: 1, duration: 300 });
+    a.tag = this.add.text(at.x, at.y, game.nameOf(id), { fontFamily: FONT, fontSize: '32px', color: '#ffe7bd', stroke: '#0a0806', strokeThickness: 7, align: 'center', wordWrap: { width: 520 } }).setOrigin(.5, 1).setDepth(DEPTH.sign);
+    a.saidUntil = Infinity;
+    this.actors.set(id, a); this.friends.add(id);
+  }
+  #part(id, a) { a.tag.destroy(); a.destroy(); if (this.actors.get(id) === a) { this.actors.delete(id); this.friends.delete(id); } }
+  /** Words over a friend's head for a few seconds, if they are in the room. */
+  speech(id, words) { const a = this.friends.has(id) && this.actors.get(id); if (a) { a.tag.setText(`${game.nameOf(id)}\n“${words.length > 90 ? `${words.slice(0, 88)}…` : words}”`); a.saidUntil = this.time.now + 3500 + words.length * 45; } }
 
   /** Clue glints brighten as the lantern nears; door names sit quietly until somebody is close. */
   #signs(t, dt) {
@@ -346,9 +396,10 @@ export class WorldScene extends window.Phaser.Scene {
   /** Everybody in the hall, guests on one side and detectives on the other. Resolves once they are standing there. */
   async gather() {
     if (this.gathered) return;
-    const { heart } = circle, ring = circle.detectives[this.party.length], spots = {}, held = {};
     this.before = this.room && { roomId: this.roomId, spots: Object.fromEntries(this.party.map(id => { const { x, y, wanted } = this.actors.get(id); return [id, { x, y, view: wanted }]; })) };
     const { wanted } = this; this.setControls(false); this.wanted = wanted;
+    this.everyone = true; this.setParty(this.party[0]);
+    const { heart } = circle, ring = circle.detectives[this.party.length], spots = {}, held = {};
     this.party.forEach((id, i) => { held[id] = { x: ring[i][0], y: ring[i][1] }; });
     for (const [id, [x, y]] of Object.entries(circle.guests)) held[id] = { x, y };
     // They are seen coming the last few steps, unless movement is to be kept down.
@@ -370,7 +421,7 @@ export class WorldScene extends window.Phaser.Scene {
   /** Put everybody back where they were before gather(). */
   async disperse() {
     if (!this.gathered) return;
-    const { before } = this; this.before = null;
+    const { before } = this; this.before = null; this.everyone = false; this.setParty(this.party[0]);
     if (before) { await this.enter(before.roomId, null, { spots: before.spots }); this.setControls(this.wanted); return; }
     await this.fade('Out'); this.#clear(); this.gathered = null; this.room = this.roomId = null; this.lens.closeUp(null);
   }

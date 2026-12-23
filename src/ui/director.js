@@ -20,6 +20,8 @@ import { mapScreen } from './map.js';
 import { menuScreen, hintScreen } from './menu.js';
 import { settingsScreen } from './settings.js';
 import { TEXT, fill } from '../data/rules.js';
+import { online } from '../net/online.js';
+import { chatScreen, waitForVotes } from './online.js';
 
 const STAGE_LIMIT_MS = 12000;
 
@@ -78,7 +80,7 @@ export function createDirector(hud) {
       await voteScreens(round);
       if (!game.solo && game.next()?.kind !== 'handover') await returnLantern();
     },
-    event: ({ id }) => playEvent(id),
+    event: ({ id, elsewhere }) => playEvent(id, elsewhere),
     handover: passLantern,
   };
 
@@ -93,9 +95,10 @@ export function createDirector(hud) {
     if (game.phase === 'rules') await shareWith(game.active);
   }
 
-  async function playEvent(id) {
+  /** `elsewhere`: online, it happened to a friend in another room, so there are only the words. */
+  async function playEvent(id, elsewhere = false) {
     const event = game.event(id), stage = createStage();
-    const staged = world.stage(id).catch(() => {});
+    const staged = elsewhere ? Promise.resolve() : world.stage(id).catch(() => {});
     // A scene that outlasts the words puts the controls back as it found them, switched off, so switch them on again.
     staged.then(() => { if (walking && !busy) world.resume(); });
     await inTime(staged);
@@ -112,14 +115,15 @@ export function createDirector(hud) {
     const gathering = game.endingPage ? null : inTime(world.gather?.());
     const choice = await endingScreens();
     await gathering;
-    await title({ newCase: choice === 'new' });
+    if (game.online && choice === 'new') { online.again(); await title({ table: true }); } else await title({ newCase: choice === 'new' });
   }
 
   /** The title screen, and whatever is chosen there. `newCase` goes straight to choosing detectives. */
-  async function title({ newCase = false } = {}) {
+  async function title({ newCase = false, table = false } = {}) {
     walking = false;
     hud.show(false);
-    await titleScreen({ newCase });
+    if (online.active && !table) online.leave();
+    await titleScreen({ newCase, table });
     await settle();
   }
 
@@ -145,9 +149,10 @@ export function createDirector(hud) {
   async function nameKiller() {
     if (!game.hasEnoughToCharge) return;
     if (!game.state.ferryCalled && !await callLastVote()) return;
-    if (!game.openCharge()) {
+    while (!game.openCharge()) {
       await settle();
-      if (!game.openCharge()) return;
+      if (game.phase !== 'play') return;
+      if (game.unsealed.length && !(game.online && await waitForVotes())) return;
     }
     await inTime(world.gather?.());
     await chargeOpening();
@@ -182,7 +187,16 @@ export function createDirector(hud) {
     else if (choice === 'title') await title();
   }
 
+  /** Online: something was done on another screen. */
+  function remote() {
+    if (busy || !walking || world.moving) return; // it is looked at when this is over, or on arriving
+    sync();
+    if (game.next()) run(); else hud.settled();
+  }
+
   return {
+    remote,
+    chat: () => run(chatScreen),
     get idle() { return walking && !busy; },
     begin: () => run(() => title()),
     inspect: id => run(() => inspect(id)),

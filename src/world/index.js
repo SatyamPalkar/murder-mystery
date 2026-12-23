@@ -45,7 +45,7 @@ export function boot() {
 export const world = {
   /** Put the party in a room, with the camera and controls on the active detective. */
   async start(roomId, detectiveId) {
-    await ready; scene.silenced = false; scene.before = null; scene.setParty(detectiveId); scene.setControls(false);
+    await ready; scene.silenced = false; scene.before = null; scene.everyone = false; scene.setParty(detectiveId); scene.setControls(false);
     await scene.enter(roomId, null); scene.setControls(true);
   },
   pause() { scene?.setControls(false); },
@@ -64,6 +64,10 @@ export const world = {
   async gather() { await ready; if (!scene.room) scene.setParty(game.active); await scene.gather().catch(scene.recover); },
   /** Undo gather(): everybody is back where they stood. */
   async disperse() { await ready; await scene.disperse().catch(scene.recover); },
+  /** Online: is the detective between rooms just now? */
+  get moving() { return Boolean(scene?.busy); },
+  /** Online: a friend says something. */
+  speech(id, words) { scene?.speech(id, words); },
   interact() { if (scene?.controls) scene.interact(); },
   /** For tests. */
   get scene() { return scene; },

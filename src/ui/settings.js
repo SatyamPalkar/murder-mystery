@@ -5,7 +5,7 @@ import { typeInto } from './typing.js';
 import { game, TEXT_SPEEDS } from '../case.js';
 import { audio } from '../audio.js';
 
-export const CREDIT = 'Made with Phaser 3, © Phaser Studio Inc. and contributors. People based on Microsoft Rocketbox avatars, © Microsoft. Both under the MIT licence.';
+export const CREDIT = 'Made with Phaser 3, © Phaser Studio Inc. and contributors, and PeerJS, © Michelle Bu and Eric Zhang. People based on Microsoft Rocketbox avatars, © Microsoft. All under the MIT licence.';
 const SPEED_NAMES = { slow: 'Slow', normal: 'Normal', fast: 'Fast', instant: 'At once' };
 
 export function applySettings() {

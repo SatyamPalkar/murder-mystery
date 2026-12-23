@@ -22,6 +22,13 @@ const DOORS = {
   cloakroom: [{ to: 'hall', side: 'top' }],
 };
 
+/**
+ * Online, everybody has their own screen and walks where they like, so what belongs to one detective is kept by id:
+ * how far through the opening they are, where they stand, and what they have already been shown.
+ */
+const blankSeat = () => ({ step: 'intro', room: 'hall', been: [], heard: [], verdicts: 0, page: 0 });
+const SEALED = 'sealed'; // stands in for a vote that this browser may not know
+
 const SET_FIELDS = ['visited', 'found', 'asked', 'solved', 'played', 'shown', 'lettersRead'];
 
 const blankState = () => ({
@@ -30,6 +37,7 @@ const blankState = () => ({
   visited: new Set(), found: new Set(), asked: new Set(), solved: new Set(), played: new Set(), shown: new Set(), lettersRead: new Set(),
   ferryCalled: false, votes: { receipt: {}, confession: {}, ferry: {} }, envelopes: { receipt: {}, confession: {} },
   charges: [], chargesSeen: 0, hintTiers: {}, solutionHints: 0, marked: null, notes: {}, endingPage: 0,
+  online: false, seats: {}, foundBy: {},
 });
 
 function browserStorage() {
@@ -50,6 +58,11 @@ export class Case {
     /** True until something has been saved in this browser. */
     this.firstVisit = true;
     this.state = blankState();
+    /** Online: whose screen this is, and for whom something is being done just now. */
+    this.seat = null;
+    this.acting = null;
+    /** Online: called with the whole case instead of saving it as this browser's own. */
+    this.keep = null;
     this.wrongTries = {};
     this.index = {
       clues: new Map(story.clues.map(c => [c.id, c])),
@@ -65,15 +78,25 @@ export class Case {
 
   // ------------------------------------------------------------------------------------------- reading
 
-  get phase() { return this.state.phase; }
+  get online() { return this.state.online; }
+  /** Online: the detective this is about, which is this screen's own unless somebody else's move is being carried out. */
+  get me() { return this.acting || this.seat; }
+  get #mine() { return this.state.seats[this.me] ||= blankSeat(); }
+  /** One pair of eyes at this screen: nobody has to look away. */
+  get ownScreen() { return this.solo || this.online; }
+  get phase() { return this.online && this.state.phase === 'play' ? this.#mine.step : this.state.phase; }
   get inProgress() { return this.state.phase !== 'none'; }
   get ids() { return this.state.ids; }
   get solo() { return this.state.ids.length === 1; }
   get found() { return this.state.found; }
   get visited() { return this.state.visited; }
-  get room() { return this.state.room; }
-  get active() { return this.state.ids[this.state.activeSeat]; }
-  get actionsLeft() { return this.solo ? Infinity : this.state.actionsLeft; }
+  get room() { return this.online ? this.#mine.room : this.state.room; }
+  /** Online: the room somebody is in. */
+  roomOf(id) { return this.state.seats[id]?.room || 'hall'; }
+  /** Has whoever sits here been in this room before? */
+  beenTo(room) { return this.online ? this.#mine.been.includes(room) : this.state.visited.has(room); }
+  get active() { return this.online ? this.me : this.state.ids[this.state.activeSeat]; }
+  get actionsLeft() { return this.ownScreen ? Infinity : this.state.actionsLeft; }
   /** What still stands between the table and a charge: {open, clues, rooms, guests, text}. */
   get chargeGate() {
     const { found, visited, asked, charges } = this.state;
@@ -130,7 +153,7 @@ export class Case {
   // ------------------------------------------------------------------------------------------- starting
 
   /** players = [{id, name}] in seat order. */
-  newCase(players) {
+  newCase(players, { online = false } = {}) {
     const known = players.filter(p => this.detective(p.id));
     if (!known.length || new Set(known.map(p => p.id)).size !== players.length) throw new Error('A case needs one to four different detectives.');
     this.state = blankState();
@@ -139,6 +162,7 @@ export class Case {
       phase: 'intro', seed: Math.floor(this.random() * 1e6), ids: known.map(p => p.id),
       names: this.#cleanNames(known), actionsLeft: this.rules.NUMBERS.actionsPerTurn,
     });
+    if (online) Object.assign(this.state, { online: true, phase: 'play', seats: Object.fromEntries(known.map(p => [p.id, blankSeat()])) });
     this.#save();
   }
 
@@ -157,8 +181,8 @@ export class Case {
   finishIntro() { this.#advancePhase('intro', 'letters'); }
   finishRules() { this.#advancePhase('rules', 'play'); }
   #advancePhase(from, to) {
-    if (this.state.phase !== from) return;
-    this.state.phase = to;
+    if (this.phase !== from) return;
+    if (this.online) this.#mine.step = to; else this.state.phase = to;
     this.#save();
   }
 
@@ -169,7 +193,8 @@ export class Case {
   readLetters(id) {
     if (this.phase !== 'letters' || !this.ids.includes(id)) return;
     this.state.lettersRead.add(id);
-    if (this.ids.every(i => this.state.lettersRead.has(i))) this.state.phase = 'rules';
+    if (this.online) this.#mine.step = 'rules';
+    else if (this.ids.every(i => this.state.lettersRead.has(i))) this.state.phase = 'rules';
     this.#save();
   }
 
@@ -181,6 +206,7 @@ export class Case {
    */
   next() {
     const s = this.state;
+    if (this.online) return this.#nextOnline();
     if (s.phase === 'none') return null;
     if (s.phase === 'intro' || s.phase === 'rules') return { kind: s.phase };
     if (s.phase === 'letters') return { kind: 'letters', seat: this.ids.find(i => !s.lettersRead.has(i)) };
@@ -194,19 +220,37 @@ export class Case {
     return null;
   }
 
+  /** Online, each screen deals with its own part. A vote never holds up the others: only a charge waits for every ballot. */
+  #nextOnline() {
+    const s = this.state, { phase, me } = this;
+    if (phase === 'intro' || phase === 'rules') return { kind: phase };
+    if (phase === 'letters') return { kind: 'letters', seat: me };
+    if (phase === 'over') return { kind: 'ending' };
+    if (s.charges.length > this.#mine.verdicts) return { kind: 'verdict' };
+    const round = this.#roundDue();
+    if (round && !s.votes[round][me]) return { kind: 'vote', round, seat: me };
+    const event = this.story.events.find(e => this.#eventReady(e));
+    return event ? { kind: 'event', id: event.id, elsewhere: Boolean(event.trigger.room) && event.trigger.room !== this.room } : null;
+  }
+
   #eventReady({ id, trigger }) {
     const s = this.state;
-    return !s.played.has(id) && this.done(trigger.all) && s.found.size >= trigger.minClues && (!trigger.room || trigger.room === s.room);
+    if (this.online && s.played.has(id)) return !this.#mine.heard.includes(id); // it happened to somebody else, and word gets round
+    return !s.played.has(id) && this.done(trigger.all) && s.found.size >= trigger.minClues && (!trigger.room || trigger.room === this.room);
   }
   finishEvent(id) {
     if (!this.event(id)) return;
     this.state.played.add(id);
+    if (this.online && !this.#mine.heard.includes(id)) this.#mine.heard.push(id);
     this.#save();
   }
 
   enterRoom(id) {
     if (!this.roomInfo(id)) return;
-    this.state.room = id;
+    if (this.online) {
+      this.#mine.room = id;
+      if (!this.#mine.been.includes(id)) this.#mine.been.push(id);
+    } else this.state.room = id;
     this.state.visited.add(id);
     this.#save();
   }
@@ -216,10 +260,10 @@ export class Case {
   get nextDetective() { return this.ids[(this.state.activeSeat + 1) % this.ids.length]; }
 
   #spendAction() {
-    if (!this.solo) this.state.actionsLeft = Math.max(0, this.state.actionsLeft - 1);
+    if (!this.ownScreen) this.state.actionsLeft = Math.max(0, this.state.actionsLeft - 1);
   }
   passLantern() {
-    if (this.solo || this.phase !== 'play') return;
+    if (this.ownScreen || this.phase !== 'play') return;
     this.state.activeSeat = (this.state.activeSeat + 1) % this.ids.length;
     this.state.actionsLeft = this.rules.NUMBERS.actionsPerTurn;
     this.#save();
@@ -249,6 +293,7 @@ export class Case {
 
   #find(clue) {
     this.state.found.add(clue.id);
+    if (this.online) this.state.foundBy[clue.id] ||= this.me;
     if (this.state.marked === clue.id) this.state.marked = null;
     this.#spendAction();
   }
@@ -364,6 +409,16 @@ export class Case {
     return { complete: s.ids.every(i => s.votes[round][i]) };
   }
 
+  /** Online: whose ballots the table is waiting for. */
+  get unsealed() {
+    const round = this.#roundDue();
+    return round ? this.ids.filter(i => !this.state.votes[round][i]) : [];
+  }
+  /** Online: refuses the collector on behalf of somebody who has gone, in every vote that is due. */
+  sealFor(id) {
+    for (let round; (round = this.#roundDue()) && this.ids.includes(id) && !this.state.votes[round][id];) this.castVote(round, id, 'keep');
+  }
+
   unreadEnvelope(id) {
     const round = Object.keys(this.state.envelopes).find(r => this.state.envelopes[r][id] && !this.state.envelopes[r][id].read);
     return round ? { round, ...this.state.envelopes[round][id] } : null;
@@ -436,7 +491,8 @@ export class Case {
   /** The result of a failed first charge, in words that do not say which part failed. */
   verdict() { return this.lastCharge && this.phase === 'play' ? this.rules.afterCharge(this.state.charges, this.story).text : null; }
   seenVerdict() {
-    this.state.chargesSeen = this.state.charges.length;
+    if (this.online) this.#mine.verdicts = this.state.charges.length;
+    else this.state.chargesSeen = this.state.charges.length;
     this.#save();
   }
 
@@ -456,9 +512,9 @@ export class Case {
       missed: this.story.clues.filter(c => !s.found.has(c.id)).map(({ id, title, shortNote, room }) => ({ id, title, shortNote, room })),
     };
   }
-  get endingPage() { return this.state.endingPage; }
+  get endingPage() { return this.online ? this.#mine.page : this.state.endingPage; }
   turnEndingPage(page) {
-    this.state.endingPage = page;
+    if (this.online) this.#mine.page = page; else this.state.endingPage = page;
     this.#save();
   }
 
@@ -478,9 +534,11 @@ export class Case {
       next: next ? { button: next.button, cost: next.costPaid && paid ? next.costPaid : next.cost } : null,
     };
   }
-  takeHint() {
+  /** `expected` is how many hints about `clueId` the player had seen: two people asking at once pay once. */
+  takeHint(clueId, expected) {
     const { clue, next } = this.hint();
     if (!clue || !next || this.phase !== 'play') return;
+    if (clueId && (clue.id !== clueId || (this.state.hintTiers[clue.id] || 0) !== expected)) return;
     const tier = this.state.hintTiers[clue.id] = (this.state.hintTiers[clue.id] || 0) + 1;
     if (tier === this.rules.HINT_TIERS.length) {
       this.state.solutionHints++;
@@ -496,9 +554,54 @@ export class Case {
     this.#save();
   }
 
-  #save() {
+  /** The case as plain data. With `seat`, only what that detective may know: what others wrote and sealed stays out until the end. */
+  pack(seat = null) {
     const state = { ...this.state };
     for (const f of SET_FIELDS) state[f] = [...state[f]];
+    if (!seat) return state;
+    const own = o => (seat in o ? { [seat]: o[seat] } : {});
+    state.notes = own(state.notes);
+    if (state.phase !== 'over') {
+      state.votes = mapValues(state.votes, round => mapValues(round, (v, id) => (id === seat ? v : SEALED)));
+      state.envelopes = mapValues(state.envelopes, own);
+    }
+    return state;
+  }
+
+  /** Online: takes over a case kept elsewhere, seen from `seat`. Throws if it makes no sense. */
+  adopt(raw, seat) {
+    const state = this.#cleanState(raw);
+    if (!state.online || !state.ids.includes(seat)) throw new Error('No online case here.');
+    this.state = state;
+    this.seat = seat;
+  }
+
+  /** Puts the online case down and picks this browser's own case up again. */
+  leaveOnline() {
+    this.keep = null;
+    this.seat = null;
+    this.state = blankState();
+    this.wrongTries = {};
+    this.saveStatus = 'none';
+    this.#load();
+  }
+
+  /** The settings belong to the browser. The case it had of its own waits beside them. */
+  #saveOnline() {
+    try {
+      let old = null;
+      try { old = JSON.parse(this.storage.getItem(SAVE_KEY)); } catch { /* unreadable: nothing worth keeping */ }
+      this.storage.setItem(SAVE_KEY, JSON.stringify({ v: SAVE_VERSION, case: null, ...old, settings: this.settings }));
+      this.canSave = true;
+    } catch {
+      this.canSave = false;
+    }
+    this.keep?.(this.pack());
+  }
+
+  #save() {
+    if (this.online) { this.#saveOnline(); return; }
+    const state = this.pack();
     try {
       this.storage.setItem(SAVE_KEY, JSON.stringify({ v: SAVE_VERSION, settings: this.settings, case: this.inProgress ? state : null }));
       this.canSave = true;
@@ -545,8 +648,13 @@ export class Case {
       marked: this.index.clues.has(raw.marked) ? raw.marked : null,
       notes: byDetective(raw.notes, t => typeof t === 'string'),
     });
+    if (raw.online === true && ids.length > 1) {
+      clean.online = true;
+      for (const id of ids) clean.seats[id] = this.#cleanSeat(raw.seats?.[id]);
+      for (const c of clean.found) if (ids.includes(raw.foundBy?.[c])) clean.foundBy[c] = raw.foundBy[c];
+    }
     clean.solved = new Set(this.story.puzzles.filter(p => clean.found.has(p.clue)).map(p => p.id));
-    for (const r of ROUNDS) clean.votes[r] = byDetective(raw.votes?.[r], v => v === 'keep' || v === 'deal');
+    for (const r of ROUNDS) clean.votes[r] = byDetective(raw.votes?.[r], v => v === 'keep' || v === 'deal' || (clean.online && v === SEALED));
     for (const r of Object.keys(clean.envelopes)) clean.envelopes[r] = byDetective(raw.envelopes?.[r], e => typeof e?.text === 'string');
     for (const c of this.story.clues) if (raw.hintTiers?.[c.id]) clean.hintTiers[c.id] = whole(raw.hintTiers[c.id], 0, this.rules.HINT_TIERS.length);
     clean.charges = list(raw.charges).slice(0, NUMBERS.attempts).filter(c => c && ids.includes(c.signer)
@@ -559,12 +667,22 @@ export class Case {
     return clean;
   }
 
+  #cleanSeat(raw) {
+    return {
+      step: ['intro', 'letters', 'rules', 'play'].includes(raw?.step) ? raw.step : 'intro',
+      room: this.index.rooms.has(raw?.room) ? raw.room : 'hall',
+      been: [...known(raw?.been, this.index.rooms)], heard: [...known(raw?.heard, this.index.events)],
+      verdicts: whole(raw?.verdicts, 0, this.rules.NUMBERS.attempts), page: whole(raw?.page, 0, 20),
+    };
+  }
+
   #knownRemark(key) {
     const [clueId, guestId, after] = key.split('|');
     return this.index.clues.has(clueId) && this.index.guests.has(guestId) && (!after || Boolean(this.story.confront[clueId]?.[guestId]?.after));
   }
 }
 
+const mapValues = (o, fn) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, fn(v, k)]));
 const list = value => (Array.isArray(value) ? value : []);
 const known = (value, index) => new Set(list(value).filter(id => index.has(id)));
 const whole = (value, min, max, fallback = min) => (Number.isInteger(value) ? Math.min(max, Math.max(min, value)) : fallback);

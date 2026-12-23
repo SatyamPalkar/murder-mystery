@@ -7,6 +7,7 @@ import { face } from './portrait.js';
 import { holdButton, arrowsBetween } from './hold.js';
 import { game } from '../case.js';
 import { audio } from '../audio.js';
+import { bus } from '../bus.js';
 import { accusation } from '../data/story.js';
 import { SLOTS, TEXT, fill } from '../data/rules.js';
 
@@ -16,7 +17,7 @@ let draft = null;
 
 /** The charge as far as it has been drawn up. Kept while the page is open, so players can leave and look again. */
 function currentDraft() {
-  if (draft?.seed !== game.state.seed) draft = { seed: game.state.seed, answers: {}, proofs: {}, signer: game.solo ? game.active : null };
+  if (draft?.seed !== game.state.seed) draft = { seed: game.state.seed, answers: {}, proofs: {}, signer: game.ownScreen ? game.active : null };
   return draft;
 }
 
@@ -33,9 +34,9 @@ export async function chargeOpening() {
 
 /** Resolves true if a charge was signed. */
 export function chargeScreen() {
-  const d = currentDraft();
+  const d = currentDraft(), charges = game.state.charges.length;
   audio.play('page');
-  return ask({
+  return askUnless(() => game.phase === 'over' || game.state.charges.length > charges, {
     label: TEXT.chargeButton, kind: 'sheet', className: 'charge',
     build: panel => {
       const page = h('div', { class: 'charge-page' });
@@ -95,7 +96,7 @@ export function chargeScreen() {
         function drawSeal() {
           if (problem()) { place.replaceChildren(h('p', { class: 'notice', role: 'alert' }, problem())); return; }
           place.replaceChildren(...[
-            game.solo ? h('p', {}, TEXT.chargeSignerSolo) : [h('p', {}, TEXT.chargeSigner), arrowsBetween(h('div', { class: 'people' }, game.ids.map(id => h('button', { type: 'button', class: 'person', 'aria-pressed': d.signer === id, onclick: () => { d.signer = id; audio.play('click'); drawSeal(); place.querySelector('.hold')?.focus(); } }, face(id), h('span', {}, game.nameOf(id))))))],
+            game.ownScreen ? h('p', {}, game.solo ? TEXT.chargeSignerSolo : `You sign for all of you. ${TEXT.chargeSignerSolo}`) : [h('p', {}, TEXT.chargeSigner), arrowsBetween(h('div', { class: 'people' }, game.ids.map(id => h('button', { type: 'button', class: 'person', 'aria-pressed': d.signer === id, onclick: () => { d.signer = id; audio.play('click'); drawSeal(); place.querySelector('.hold')?.focus(); } }, face(id), h('span', {}, game.nameOf(id))))))],
             d.signer && holdButton({ label: fill(TEXT.chargeSeal, { name: game.nameOf(d.signer) }), className: 'sign', onSeal: sign }),
           ].flat().filter(Boolean));
         }
@@ -103,10 +104,10 @@ export function chargeScreen() {
         return [h('h3', {}, 'The charge'), h('ul', { class: 'charge-lines' }, lines), place];
       }
 
-      function sign() {
-        if (!game.signCharge(d)) return;
+      async function sign() {
+        if (!await game.signCharge({ ...d })) return;
         audio.play('gavel');
-        d.signer = game.solo ? game.active : null;
+        d.signer = game.ownScreen ? game.active : null;
         panel.close(true);
       }
 
@@ -119,6 +120,17 @@ export function chargeScreen() {
   });
 }
 
+/** Online, somebody else may sign a charge first: then there is nothing left to draw up here. */
+async function askUnless(settled, options) {
+  let panel;
+  const look = () => { if (settled()) panel.close(true); };
+  panel = openPanel(options);
+  bus.on('online:case', look);
+  const value = await panel.closed;
+  bus.off('online:case', look);
+  return value;
+}
+
 /** What came of a first charge that did not hold. */
 export async function verdictScreen() {
   audio.play('sting_reveal');
@@ -127,6 +139,7 @@ export async function verdictScreen() {
     label: 'The charge does not hold', className: 'verdict', dismissible: false,
     build: panel => [
       face(who, { expr: accused.expr }), h('h2', {}, 'The charge does not hold'),
+      game.online && h('p', { class: 'fine' }, `The charge was signed by ${game.nameOf(game.lastCharge.signer)}.`),
       h('blockquote', {}, accused.text, h('footer', {}, game.nameOf(who))),
       h('p', {}, game.verdict()),
       h('div', { class: 'row' }, h('p', { class: 'fine stamp' }, icon('lock'), 'Which parts held, nobody will tell you.'), button('Search on', () => panel.close(), { class: 'button primary', 'data-focus': true })),
