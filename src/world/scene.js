@@ -32,7 +32,7 @@ export class WorldScene extends window.Phaser.Scene {
     this.lights2 = new Lights(this, this.glow); // `lights` belongs to Phaser
     this.lens = new Lens(this);
     this.weather = new Weather(this, this.lights2, k => this.lens.shake(k), this.glow);
-    this.controls = false; this.busy = false; this.near = null; this.actors = new Map(); this.guestIds = new Set(); this.party = [];
+    this.controls = false; this.wanted = false; this.staging = false; this.busy = false; this.near = null; this.actors = new Map(); this.guestIds = new Set(); this.party = [];
     this.scenery = []; this.glints = []; this.signs = []; this.laid = []; this.trail = [];
     this.input2 = input(this);
     this.cameras.main.setBackgroundColor(0x05060a); this.cameras.main.fadeOut(0);
@@ -175,7 +175,8 @@ export class WorldScene extends window.Phaser.Scene {
 
   // ------------------------------------------------------------------------------------------------ reaching things
 
-  setControls(on) { this.controls = on; if (!on) { this.input2.clear(); this.player?.halt(); this.setNear(null); } }
+  // While a staged moment plays, a request to hand back control waits until the moment is over.
+  setControls(on) { this.wanted = on; on = on && !this.staging; this.controls = on; if (!on) { this.input2.clear(); this.player?.halt(); this.setNear(null); } }
 
   setNear(next) {
     const key = n => n && `${n.kind}:${n.id}`;

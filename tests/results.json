@@ -36,7 +36,7 @@
  },
  {
   "group": "Starting a case on a computer",
-  "name": "Each player reads private letters behind a “pass the screen” page",
+  "name": "Each player reads private letters behind a \u201cpass the screen\u201d page",
   "status": "pass",
   "detail": "",
   "screenshot": "tests/shots/start-computer-06.jpg"
@@ -120,7 +120,7 @@
  },
  {
   "group": "Starting a case on a phone",
-  "name": "Alone, you get all four letters and no “pass the screen” pages",
+  "name": "Alone, you get all four letters and no \u201cpass the screen\u201d pages",
   "status": "pass",
   "detail": "",
   "screenshot": "tests/shots/start-phone-03.jpg"
@@ -351,7 +351,7 @@
  },
  {
   "group": "Secret votes and turns",
-  "name": "Each vote starts with a black “pass the screen” page",
+  "name": "Each vote starts with a black \u201cpass the screen\u201d page",
   "status": "pass",
   "detail": "",
   "screenshot": "tests/shots/voting-02.jpg"
@@ -372,7 +372,7 @@
  },
  {
   "group": "Secret votes and turns",
-  "name": "Holding “Pocket it” seals the vote and moves straight on to the next player",
+  "name": "Holding \u201cPocket it\u201d seals the vote and moves straight on to the next player",
   "status": "pass",
   "detail": "",
   "screenshot": "tests/shots/voting-05.jpg"
@@ -407,7 +407,7 @@
  },
  {
   "group": "Secret votes and turns",
-  "name": "Private pages show only the reader’s own choices",
+  "name": "Private pages show only the reader\u2019s own choices",
   "status": "pass",
   "detail": "",
   "screenshot": "tests/shots/voting-10.jpg"
@@ -421,14 +421,14 @@
  },
  {
   "group": "Secret votes and turns",
-  "name": "“Pass the lantern” ends a turn early",
+  "name": "\u201cPass the lantern\u201d ends a turn early",
   "status": "pass",
   "detail": "",
   "screenshot": "tests/shots/voting-12.jpg"
  },
  {
   "group": "Secret votes and turns",
-  "name": "With “Tap twice” switched on, two taps seal a vote",
+  "name": "With \u201cTap twice\u201d switched on, two taps seal a vote",
   "status": "pass",
   "detail": "",
   "screenshot": "tests/shots/voting-13.jpg"
@@ -730,8 +730,8 @@
  {
   "group": "Saves, blocked storage and other conditions",
   "name": "The game plays inside another page that cuts it off from its own site",
-  "status": "fail",
-  "detail": "frame.waitForSelector: Timeout 45000ms exceeded.",
+  "status": "pass",
+  "detail": "",
   "screenshot": "tests/shots/frames-02.jpg"
  },
  {
@@ -751,8 +751,8 @@
  {
   "group": "Saves, blocked storage and other conditions",
   "name": "Nothing went wrong behind the scenes, and nothing was fetched from another site",
-  "status": "fail",
-  "detail": "SecurityError: Failed to execute 'texImage2D' on 'WebGLRenderingContext': The image element contains cross-origin data, and may not be loaded.",
+  "status": "pass",
+  "detail": "",
   "screenshot": null
  },
  {
@@ -834,14 +834,14 @@
  },
  {
   "group": "Every ending can be reached",
-  "name": "Accusing Vera twice lets the killer go and tells Vera’s ending",
+  "name": "Accusing Vera twice lets the killer go and tells Vera\u2019s ending",
   "status": "pass",
   "detail": "",
   "screenshot": null
  },
  {
   "group": "Every ending can be reached",
-  "name": "Accusing Iris last lets the killer go and tells Iris’s ending",
+  "name": "Accusing Iris last lets the killer go and tells Iris\u2019s ending",
   "status": "pass",
   "detail": "",
   "screenshot": null
@@ -925,7 +925,7 @@
  },
  {
   "group": "Votes stay secret until the ending",
-  "name": "Private pages never show another player’s letters, choices or envelope",
+  "name": "Private pages never show another player\u2019s letters, choices or envelope",
   "status": "pass",
   "detail": "",
   "screenshot": null
@@ -1079,7 +1079,7 @@
  },
  {
   "group": "Closing the page never loses the case",
-  "name": "The original game’s save is never touched",
+  "name": "The original game\u2019s save is never touched",
   "status": "pass",
   "detail": "",
   "screenshot": null

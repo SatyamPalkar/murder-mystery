@@ -10,7 +10,9 @@ export const onProgress = fn => { report = fn; };
 
 async function picture(path) {
   for (let attempt = 0; ; attempt++) {
-    const img = new Image(); img.src = base + path + (attempt ? `?retry=${attempt}` : '');
+    const img = new Image();
+    if (attempt < 2) img.crossOrigin = 'anonymous'; // lets WebGL use the picture inside a sandboxed frame
+    img.src = base + path + (attempt ? `?retry=${attempt}` : '');
     try { await img.decode(); return img; } catch (e) {
       if (attempt === 2) throw new Error(`Could not load ${path}`, { cause: e });
       await new Promise(r => setTimeout(r, 400 * (attempt + 1)));

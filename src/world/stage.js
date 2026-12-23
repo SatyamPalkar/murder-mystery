@@ -48,8 +48,8 @@ const scenes = {
 };
 
 export async function stage(scene, id) {
-  const event = events.find(e => e.id === id), held = scene.controls;
+  const event = events.find(e => e.id === id);
   if (!scenes[id] || !scene.room) return;
-  scene.setControls(false);
-  try { await scenes[id](scene, event); } finally { scene.lights2.level = 1; scene.lights2.list.forEach(l => { l.power = 1; }); scene.lens.closeUp(null); scene.setControls(held); }
+  scene.staging = true; const wanted = scene.wanted; scene.setControls(false); scene.wanted = wanted;
+  try { await scenes[id](scene, event); } finally { scene.lights2.level = 1; scene.lights2.list.forEach(l => { l.power = 1; }); scene.lens.closeUp(null); scene.staging = false; scene.setControls(scene.wanted); }
 }
