@@ -6,7 +6,7 @@ const PER_LETTER = { slow: 48, normal: 26, fast: 12, instant: 0 };
 const PAUSES = { ',': 5, ';': 7, ':': 7, '.': 11, '?': 11, '!': 11, '…': 14 };
 
 /** Types `text` into `el`. Returns {done, finish}: a promise, and a way to show the rest at once. */
-export function typeInto(el, text, { onStart, onStop } = {}) {
+export function typeInto(el, text, { onStart, onStop, onLetter } = {}) {
   const speed = game.settings.reducedMotion ? 0 : PER_LETTER[game.settings.textSpeed];
   const shown = h('span'), rest = h('span', { class: 'untyped' }, text);
   el.replaceChildren(h('span', { class: 'sr-only' }, text), h('span', { 'aria-hidden': 'true' }, shown, rest));
@@ -26,6 +26,7 @@ export function typeInto(el, text, { onStart, onStop } = {}) {
     at++;
     shown.textContent = text.slice(0, at);
     rest.textContent = text.slice(at);
+    onLetter?.(text[at - 1]);
     if (at >= text.length) return finish();
     const last = text[at - 1], pause = text[at] === ' ' ? PAUSES[last] || 1 : 1;
     timer = setTimeout(step, speed * pause);

@@ -21,8 +21,8 @@ const scenes = {
   async ev_silence(scene, event) {
     const { at } = scene.room.clues.gramophone;
     lean(scene, at[0] - 40, at[1] + 90, 1.55); await wait(scene, 1500);
-    audio.play('cough'); await wait(scene, 900);
-    scene.silenced = true; audio.play('needle'); audio.setRecord(false); dim(scene, .72, 700); await wait(scene, 1900);
+    audio.duck(.25); await wait(scene, 500); audio.play('cough'); await wait(scene, 1000); // the record bows out, so that both are heard
+    scene.silenced = true; audio.play('needle'); audio.setRecord(false); audio.duck(false); dim(scene, .72, 700); await wait(scene, 1900);
     for (const m of arrivals(scene, event)) await scene.bringIn(m.guest, m);
     scene.lens.closeUp(null); dim(scene, 1, 1400); await wait(scene, 1800);
   },
@@ -42,6 +42,8 @@ const scenes = {
     scene.lens.closeUp(null); await wait(scene, 400);
   },
 
+  // The ledger falls open: a flash, and every flame ducks.
+  async interrupt({ lights2: lights, weather }) { weather.lightning(1, false); lights.setFlames(.25, .12); await wait(weather.scene, 450); lights.setFlames(1, .9, .4); await wait(weather.scene, 900); },
   // The opening, for screens that want it played in the room.
   async shot(scene) { audio.play('gunshot'); scene.lights2.flash = 1; scene.tweens.add({ targets: scene.lights2, flash: 0, duration: 700 }); scene.lens.shake(1); await wait(scene, 1300); },
   async door(scene) { for (const k of [.5, .6, 1]) { audio.play('gavel'); scene.lens.shake(k); await wait(scene, 650); } audio.play('door'); await wait(scene, 500); },

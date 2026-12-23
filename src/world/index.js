@@ -7,7 +7,9 @@ import { load, onProgress } from './assets.js';
 import { stage } from './stage.js';
 
 const { Phaser } = window;
-const MAX_RATIO = 2;
+const MAX_RATIO = 2, LEAST_RATIO = 1.5;
+const SLOW = 26, SMOOTH = 50; // pictures a second. A phone that saves its battery draws 30, and is not slow
+const PLACE_KEY = 'blackmere-remake-place'; // where the detective stood, on this device alone
 let scene = null, phaser = null, quality = 1, ready;
 
 const ratio = () => Math.max(1, Math.min(MAX_RATIO, window.devicePixelRatio || 1) * quality);
@@ -20,8 +22,24 @@ function fit() {
 
 /** A slow machine draws fewer pixels rather than fewer frames. */
 function watchSpeed() {
-  let slow = 0;
-  setInterval(() => { if (document.hidden || !scene?.room || ratio() <= 1) return; slow = phaser.loop.actualFps < 42 ? slow + 1 : 0; if (slow >= 3) { slow = 0; quality *= .75; fit(); } }, 1000);
+  let slow = 0, good = 0, raised = false;
+  setInterval(() => {
+    if (document.hidden || !scene?.room) return;
+    const fps = phaser.loop.actualFps; slow = fps < SLOW ? slow + 1 : 0; good = fps > SMOOTH ? good + 1 : 0;
+    if (slow >= 3 && ratio() * .75 >= LEAST_RATIO) { slow = 0; quality *= .75; fit(); }
+    else if (good >= 20 && quality < 1 && !raised) { raised = true; quality = 1; fit(); } // once: it may have been a slow moment, not a slow machine
+  }, 1000);
+}
+
+/** Remembers where the detective stands, so that going on with a case starts there and not at the door. */
+function keepPlace() {
+  const keep = () => { const p = scene?.player; if (!p || scene.busy || scene.gathered) return; try { localStorage.setItem(PLACE_KEY, JSON.stringify({ room: scene.roomId, x: Math.round(p.x), y: Math.round(p.y), view: p.wanted })); } catch { /* it is only a convenience */ } };
+  setInterval(() => { if (!document.hidden && scene?.controls && !scene.player?.walking) keep(); }, 2000);
+  window.addEventListener('pagehide', keep);
+}
+function placeIn(roomId) {
+  if (!game.beenTo(roomId)) return null; // a new case begins at the door
+  try { const at = JSON.parse(localStorage.getItem(PLACE_KEY)); return at?.room === roomId && Number.isFinite(at.x) && Number.isFinite(at.y) ? at : null; } catch { return null; }
 }
 
 /** Start the engine and fetch what the first room needs. Emits `progress` (0 to 1), then `ready`. */
@@ -35,7 +53,7 @@ export function boot() {
       callbacks: { postBoot: g => { scene = new WorldScene(); g.scene.add('world', scene, true); g.events.once('poststep', done); } },
     });
   }).then(async () => {
-    fit(); new ResizeObserver(fit).observe(document.getElementById('game')); watchSpeed();
+    fit(); new ResizeObserver(fit).observe(document.getElementById('game')); watchSpeed(); keepPlace();
     await load(scene.textures, ['sheet:props', 'room:hall', 'room:cloakroom', 'sheet:ash']);
     scene.lens.wish = game.settings.zoom; bus.on('zoomed', zoom => game.setSettings({ zoom }));
     bus.emit('ready');
@@ -47,7 +65,7 @@ export const world = {
   /** Put the party in a room, with the camera and controls on the active detective. */
   async start(roomId, detectiveId) {
     await ready; scene.silenced = false; scene.before = null; scene.everyone = false; scene.setParty(detectiveId); scene.setControls(false);
-    await scene.enter(roomId, null); scene.setControls(true);
+    await scene.enter(roomId, null, { at: placeIn(roomId) }); scene.setControls(true);
   },
   pause() { scene?.setControls(false); },
   resume() { if (scene?.room) scene.setControls(true); },

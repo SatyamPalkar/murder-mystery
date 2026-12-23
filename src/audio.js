@@ -1,5 +1,5 @@
 // Every sound in the house, made on the spot with WebAudio. Nothing plays, and nothing fails, before unlock().
-import { renderNocturne, cough } from './nocturne.js';
+import { renderNocturne, cough, SIDE } from './nocturne.js';
 
 // How each room hears the weather, the record and itself. tone and muffle are the highest hertz that get through.
 const ROOMS = {
@@ -12,8 +12,8 @@ const ROOMS = {
 };
 const PIANO = { C: 60, D: 62, E: 64, F: 65, G: 67, A: 69, B: 71 };
 
-let ctx = null, master, sfx, music, beds, echo, noise, brown, bed = {}, record = null, recordOn = true, recordBuffer = null, room = 'hall', nextTick = 0;
-let volumes = { sound: .8, music: .6 }, ducked = false;
+let ctx = null, master, sfx, music, beds, echo, noise, brown, bed = {}, record = null, recordOn = true, recordBuffer = null, coughAt = 0, room = 'hall', nextTick = 0;
+let volumes = { sound: .8, music: .6 }, ducked = 0; // how much of the record is left while something else matters, or 0
 
 const now = () => ctx.currentTime;
 const gain = (v, to) => { const g = ctx.createGain(); g.gain.value = v; if (to) g.connect(to); return g; };
@@ -60,11 +60,12 @@ const sounds = {
     puff([240, 60], { len: 4.6, vol: 1.1 * near, type: 'lowpass', src: brown, attack: near > .75 ? .03 : .5 });
     [.5, 1.1, 1.9].forEach(at => puff([170, 55], { at: at + Math.random() * .4, len: 2.2, vol: .65 * near, type: 'lowpass', src: brown, attack: .25 }));
   },
-  gunshot: () => { puff([5000, 300], { len: .45, vol: 1, q: .3, wet: 1 }); tone([180, 36], { len: .5, vol: .9, wet: .5 }); for (let i = 0; i < 9; i++) puff(3500 + Math.random() * 3500, { at: .12 + Math.random() * .7, len: .07, vol: .09, q: 7 }); },
-  needle: () => { puff([900, 4200], { len: .5, vol: .32, q: 2.5, attack: .02, wet: .3 }); puff(700, { at: .55, len: .05, vol: .3 }); },
+  gunshot: () => { puff([5000, 300], { len: .45, vol: .7, q: .3, wet: 1 }); tone([180, 36], { len: .5, vol: .63, wet: .5 }); for (let i = 0; i < 9; i++) puff(3500 + Math.random() * 3500, { at: .12 + Math.random() * .7, len: .07, vol: .09, q: 7 }); },
+  needle: () => { puff([900, 4200], { len: .5, vol: 1.1, q: 2.5, attack: .02, wet: .3 }); puff(700, { at: .55, len: .05, vol: 1 }); },
   hum: () => [[67, 0, .9], [65, .85, .35], [67, 1.15, .4], [65, 1.5, 1], [63, 2.45, .8]].forEach(([m, at, len]) => { const f = 440 * 2 ** ((m - 81) / 12); tone(f, { at, len, vol: .1, type: 'triangle', attack: .12, wet: .7 }); }),
   door: () => { puff([420, 260], { len: .5, vol: .07, q: 9, attack: .2 }); tone([95, 60], { at: .42, len: .18, vol: .26, wet: .4 }); puff(500, { at: .42, len: .06, vol: .14, wet: .3 }); },
-  cough: () => cough(ctx, now(), .35, sfx),
+  crash: () => { tone([120, 45], { len: .35, vol: .7, wet: .4 }); puff([1400, 300], { len: .3, vol: .6, q: .5, wet: .5 }); for (let i = 0; i < 6; i++) puff(700 + Math.random() * 1800, { at: .06 + Math.random() * .3, len: .06, vol: .16, q: 5 }); },
+  cough: () => cough(ctx, now(), 1.2, sfx),
   step: ({ floor = 'wood', vol = 1, foot = 0 } = {}) => {
     const v = vol * (.8 + Math.random() * .4), p = (foot ? 1.02 : .98) * (.95 + Math.random() * .1);
     if (floor === 'soft') { puff(260 * p, { len: .09, vol: .4 * v, type: 'lowpass' }); return; }
@@ -100,12 +101,12 @@ function build() {
 async function startRecord() {
   if (!recordOn || record) return;
   record = {}; // claimed while the pianist is still being recorded
-  if (!recordBuffer) { const { rate, samples } = await renderNocturne(); recordBuffer = ctx.createBuffer(1, samples.length, rate); recordBuffer.getChannelData(0).set(samples); }
+  if (!recordBuffer) { const { rate, samples, coughAt: at } = await renderNocturne(); coughAt = at; recordBuffer = ctx.createBuffer(1, samples.length, rate); recordBuffer.getChannelData(0).set(samples); }
   if (!recordOn) { record = null; return; }
   const level = gain(0, bed.horn), src = ctx.createBufferSource(); src.buffer = recordBuffer; src.loop = true; src.connect(level); src.start();
   const wow = ctx.createOscillator(); wow.frequency.value = .56; const depth = gain(5); wow.connect(depth); depth.connect(src.detune || src.playbackRate); if (!src.detune) depth.gain.value = .003; wow.start();
   const hiss = loop(noise, filter('bandpass', 2600, .5, gain(.012, level)));
-  record = { level, stop: () => [src, wow, hiss].forEach(s => s.stop(now() + .25)) };
+  record = { level, cough: now() + coughAt, stop: () => [src, wow, hiss].forEach(s => s.stop(now() + .25)) };
   glide(level.gain, 1.5, 2);
 }
 
@@ -118,13 +119,14 @@ function applyRoom(seconds) {
 function applyLevels(seconds = .4) {
   if (!ctx) return;
   glide(master.gain, document.hidden ? 0 : 1, document.hidden ? .1 : seconds); glide(sfx.gain, volumes.sound, .1); glide(beds.gain, volumes.sound * (ducked ? .5 : 1), seconds);
-  glide(music.gain, volumes.music * ROOMS[room].music * (ducked ? .45 : 1), seconds);
+  glide(music.gain, volumes.music * ROOMS[room].music * (ducked || 1), seconds);
 }
 
 /** The small irregular sounds: sparks, drips on the glass, the mantel clock. */
 function tick() {
   if (ctx.state !== 'running' || document.hidden) return;
   const r = ROOMS[room];
+  if (record?.stop && now() > record.cough - .5) { if (now() < record.cough) cough(ctx, record.cough, .3, record.level); record.cough += SIDE; }
   if (r.fire) for (let i = 0; i < 3; i++) if (Math.random() < .4) puff(900 + Math.random() * 3200, { at: Math.random() * .25, len: .015 + Math.random() * .03, vol: .05 + Math.random() ** 3 * .22, q: 2, to: beds });
   if (Math.random() < r.rain * .9) tone([1300 + Math.random() * 900, 700], { at: Math.random() * .2, len: .05, vol: .012 + Math.random() * .012, to: beds });
   if (r.drip && Math.random() < .16) tone([900, 1500 + Math.random() * 500], { len: .07, vol: .05, to: beds, wet: 1 });
@@ -146,8 +148,9 @@ export const audio = {
   /** Unknown names are ignored, so a missing sound never stops the game. */
   play(name, options) { if (ctx && ctx.state === 'running' && !document.hidden) sounds[name]?.(options); },
   room(id) { if (ROOMS[id]) { room = id; applyRoom(1.2); } },
-  duck(on) { ducked = Boolean(on); applyLevels(); },
-  setVolumes({ sound = volumes.sound, music: m = volumes.music } = {}) { volumes = { sound: Number(sound), music: Number(m) }; applyLevels(.1); },
+  /** Hold the record down behind a voice. A number says how much of it is left. */
+  duck(on) { ducked = on === true ? .45 : on || 0; applyLevels(); },
+  setVolumes({ sound = volumes.sound, music: m = volumes.music } = {}) { if (Number(sound) === volumes.sound && Number(m) === volumes.music) return; volumes = { sound: Number(sound), music: Number(m) }; applyLevels(.1); },
   /** The gramophone. Once the story lifts the needle it stays lifted, until a new case begins. */
   setRecord(on) {
     recordOn = Boolean(on); if (!ctx) return;

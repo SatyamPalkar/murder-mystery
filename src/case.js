@@ -345,6 +345,7 @@ export class Case {
     return { lines: this.#answerLines(q), isNew, puzzle };
   }
   #answerLines(q) {
+    if (q.after && this.done(q.after.requires)) return q.after.answer.map(a => ({ ...a, speaker: q.guest })); // the old story no longer stands
     return [...(q.once ? [{ expr: q.answer[0].expr, text: q.once }] : []), ...q.answer.map(a => ({ ...a, speaker: q.guest }))];
   }
 

@@ -5,7 +5,7 @@ import { atlas, SCALE, WALK, IDLE, IDLE_SIDE, SETTLE } from '../../art/sprites/a
 const HEIGHT = 1.09;            // room pixels per figure unit in the middle of a room: an adult is about 190 px tall
 const FORESHORTEN = .78;        // the floor is seen from above, so a step up or down the screen covers less of it
 const PAINT = 0xeee4da;         // takes the edge off clean colours so that people sit in the painting
-const IDLE_SECONDS = 4.6;
+const IDLE_SECONDS = 4.6, BREATH = .005;
 const LAMP = { front: [28, 61], 'front-left': [8, 58], left: [-17, 59], 'back-left': [-32, 64], back: [-28, 70], 'back-right': [-8, 74], right: [17, 72], 'front-right': [32, 68] };   // the lantern, in figure units from the feet
 
 /** The eight ways to face, clockwise on the screen from the right, 45 degrees apart. */
@@ -195,6 +195,7 @@ export class Actor {
     this.lids.setVisible(blinking);
     const s = HEIGHT / SCALE * depthScale(this.y);
     for (const o of [this.body, this.lids]) o.setPosition(this.x, this.y).setScale(s / this.finer).setDepth(this.y).setAlpha(this.shown).setTint(PAINT);
+    if (idle && !this.still) { const k = 1 + BREATH * Math.sin(this.idle * 2 * Math.PI); this.body.scaleY *= k; this.lids.scaleY *= k; } // from the feet up
     this.lids.setDepth(this.y + .01);
     this.#carry(dt);
   }

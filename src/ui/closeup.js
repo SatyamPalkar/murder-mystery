@@ -8,7 +8,7 @@ const VIEWS = {
   hall_clock: { x: 1225, y: 170, w: 400 },
   invitation: { x: 262, y: 805, w: 300 },
   body: { x: 1030, y: 225, w: 330, prop: ['body', 1030, 228] },
-  torn_silk: { x: 1096, y: 262, w: 130, prop: ['torn_silk', 1100, 266], under: ['body', 1030, 228] },
+  torn_silk: { x: 1098, y: 272, w: 130, prop: ['torn_silk', 1104, 281], under: ['body', 1030, 228] },
   open_window: { x: 1050, y: 95, w: 250 },
   torn_envelope: { x: 712, y: 192, w: 210 },
   deeds_letter: { x: 1120, y: 830, w: 200 },
@@ -22,7 +22,7 @@ const VIEWS = {
   plate_camera: { x: 1135, y: 195, w: 260 },
   silver_case: { x: 375, y: 205, w: 270 },
   cloakroom_book: { x: 285, y: 748, w: 230 },
-  veras_wrap: { x: 1190, y: 830, w: 330, prop: ['veras_wrap', 1190, 850] },
+  veras_wrap: { x: 1174, y: 806, w: 230, prop: ['veras_wrap', 1166, 800, 1.28] },
   unpaid_bills: { x: 145, y: 770, w: 200 },
   cough: { x: 1295, y: 120, w: 200, room: 'music' },
 };
@@ -31,13 +31,13 @@ let atlas;
 const loadAtlas = () => (atlas ??= import('../../art/sprites/atlas.js').catch(() => null));
 
 /** Places a painted prop inside a view, as percentages of the view. */
-async function addProp(el, view, [name, x, y]) {
+async function addProp(el, view, [name, x, y, times = 1]) {
   const sheets = await loadAtlas();
   const props = sheets?.atlas.props;
   const frame = props?.frames[name], size = props?.size[name];
   if (!frame || !size) return;
-  const [page, sx, sy, sw, sh, ox, oy, fw] = frame, scale = size.w / fw;
-  const left = x - size.w * size.anchor[0] + ox * scale, top = y - size.h * size.anchor[1] + oy * scale;
+  const [page, sx, sy, sw, sh, ox, oy, fw] = frame, scale = size.w * times / fw;
+  const left = x - size.w * times * size.anchor[0] + ox * scale, top = y - size.h * times * size.anchor[1] + oy * scale;
   const vh = view.w / SHAPE, pct = n => `${n * 100}%`;
   const sheet = new Image();
   sheet.src = `art/sprites/props-${page}.webp`;

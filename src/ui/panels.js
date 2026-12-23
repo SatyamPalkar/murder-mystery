@@ -4,6 +4,7 @@ import { h, icon } from './dom.js';
 import { game } from '../case.js';
 
 const LEAVE_MS = 220;
+const SETTLE_MS = 400; // the second press of a double click must not shut what the first one opened
 /** What a private panel closes with when the player switches tab or locks the phone. */
 export const HIDDEN = Symbol('hidden');
 
@@ -25,9 +26,10 @@ export const anyPanel = () => stack.length > 0;
 /**
  * Opens a panel. `build(panel)` returns its contents. Await `panel.closed` for the value given to panel.close().
  * kind: 'card' (centred), 'sheet' (tall, for books and lists) or 'scene' (fills the screen).
+ * outside: whether a press beside the panel closes it.
  */
-export function openPanel({ label, kind = 'card', className = '', dismissible = true, secret = false, build }) {
-  const previous = document.activeElement;
+export function openPanel({ label, kind = 'card', className = '', dismissible = true, outside = dismissible, secret = false, build }) {
+  const previous = document.activeElement, byKeys = previous?.matches?.(':focus-visible'), since = performance.now();
   let settle;
   const panel = {
     dismissible, secret,
@@ -39,14 +41,17 @@ export function openPanel({ label, kind = 'card', className = '', dismissible = 
       panel.layer.classList.add('leaving');
       setTimeout(() => panel.layer.remove(), secret || game.settings.reducedMotion ? 0 : LEAVE_MS);
       refreshInert();
-      if (previous?.isConnected && !previous.closest('[inert]')) previous.focus({ preventScroll: true });
+      // Back in the manor the keys belong to the detective again, unless the button was reached with the keys.
+      if (previous?.isConnected && !previous.closest('[inert]') && (stack.length || byKeys)) previous.focus({ preventScroll: true }); else document.activeElement?.blur();
       settle(value);
     },
   };
   panel.el = h('section', { class: `panel panel-${kind} ${className}`, role: 'dialog', 'aria-modal': 'true', 'aria-label': label, tabindex: '-1' });
   panel.layer = h('div', { class: `layer layer-${kind}` }, panel.el);
-  if (dismissible) {
-    panel.layer.addEventListener('pointerdown', e => { if (e.target === panel.layer) panel.close(); });
+  if (outside) { // on the click, not the press, or the rest of a tap would land on the room below
+    let pressed = false;
+    panel.layer.addEventListener('pointerdown', e => { pressed = e.target === panel.layer && performance.now() - since > SETTLE_MS; });
+    panel.layer.addEventListener('click', e => { if (pressed && e.target === panel.layer) panel.close(); });
   }
   stack.push(panel);
   panel.el.append(...[build(panel)].flat().filter(Boolean));

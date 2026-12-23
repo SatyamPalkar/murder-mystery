@@ -153,7 +153,7 @@ export const rooms = {
 export const props = {
   // Drawn to the painted keys and music stand, so these two may not move. They lie on furniture, so each is just in front of its cut-out.
   music: [{ prop: 'pollen_keys', x: 320, y: 306, depth: 415.5, until: 'piano_drawer' }, { prop: 'running_order', x: 1182, y: 196, depth: 317.5 }],
-  study: [{ prop: 'body', x: 1030, y: 228, flat: true }, { prop: 'torn_silk', x: 1100, y: 266, flat: true, until: 'torn_silk' }],
+  study: [{ prop: 'body', x: 1030, y: 228, flat: true }, { prop: 'torn_silk', x: 1104, y: 281, flat: true, until: 'torn_silk' }],
   garden: [{ prop: 'wet_shoes', x: 304, y: 878, flat: true, until: 'wet_shoes' }],
   cloakroom: [{ prop: 'veras_wrap', x: 1166, y: 800, scale: 1.28, depth: 933 }],
 };

@@ -36,7 +36,7 @@ export function createHud(actions) {
     chat.hidden = !game.online;
     friends.replaceChildren(...(game.online ? game.ids.filter(id => id !== game.active) : []).map(id => {
       const away = !online.here(id), where = away ? 'away' : game.roomInfo(game.roomOf(id)).name;
-      return h('div', { class: `friend ${away ? 'away' : ''}` }, face(id), h('span', {}, h('b', {}, game.nameOf(id)), h('small', {}, where)));
+      return h('div', { class: `friend ${away ? 'away' : game.roomOf(id) !== game.room ? 'elsewhere' : ''}` }, face(id), h('span', {}, h('b', {}, game.nameOf(id)), h('small', {}, where)));
     }));
   }
 

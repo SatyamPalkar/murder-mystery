@@ -42,7 +42,7 @@ export function createStage() {
       more.hidden = false;
       if (!hold || !el.contains(document.activeElement)) more.focus({ preventScroll: true });
       const voice = speaker && shown;
-      typing = typeInto(text, words, { onStart: () => voice?.talk(true), onStop: () => voice?.talk(false) });
+      typing = typeInto(text, words, { onStart: () => voice?.talk(true), onStop: () => voice?.talk(false), onLetter: c => voice?.letter(c) });
       box.classList.add('typing');
       await typing.done;
       box.classList.remove('typing');

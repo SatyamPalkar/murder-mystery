@@ -18,11 +18,14 @@ export function openingScene() {
       const dots = h('p', { class: 'dots', role: 'img' }, intro.map(() => h('span')));
       const next = button('Continue', () => (typing.finished ? turn() : typing.finish()), { class: 'button primary', 'data-focus': true });
       let at = -1, typing;
+      audio.setRecord(false);
+      panel.closed.then(() => audio.setRecord(true));
 
       function turn() {
         at++;
         if (at >= intro.length) { panel.close(); return; }
         const beat = intro[at];
+        if (beat.id === 'nocturne') audio.setRecord(true); // until ten past nine nobody has put a record on
         const picture = roomBackdrop(beat.room);
         picture.classList.add('drift');
         view.append(picture);

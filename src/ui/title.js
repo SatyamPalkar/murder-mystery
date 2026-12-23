@@ -4,7 +4,7 @@ import { ask, confirm, openPanel } from './panels.js';
 import { face, preloadPortraits } from './portrait.js';
 import { roomBackdrop } from './closeup.js';
 import { rain } from './rain.js';
-import { settingsScreen, CREDIT } from './settings.js';
+import { settingsScreen } from './settings.js';
 import { game } from '../case.js';
 import { title, detectives } from '../data/story.js';
 import { TEXT } from '../data/rules.js';
@@ -46,7 +46,6 @@ export async function titleScreen({ newCase, table }) {
             button('How to play', () => helpScreen()),
             button('Settings', () => settingsScreen())),
           h('p', { class: 'fine' }, title.date)),
-        h('p', { class: 'fine credit' }, CREDIT),
       ];
     },
   });
@@ -108,15 +107,16 @@ function setupScreen() {
 }
 
 export function helpScreen() {
-  const item = (name, head, text) => h('li', {}, icon(name), h('div', {}, h('h3', {}, head), h('p', {}, text)));
+  const touch = matchMedia('(pointer: coarse)').matches, item = (name, head, text) => h('li', {}, icon(name), h('div', {}, h('h3', {}, head), h('p', {}, text)));
   return ask({
     label: 'How to play', kind: 'sheet', className: 'help',
     build: () => [
       h('h2', {}, 'How to play'),
       h('ul', { class: 'help-list' },
-        item('lantern', 'Walk and look', 'Tap or click where you want to go, or use the arrow keys or W A S D. Near an object, a person or a door, press E or tap the button at the foot of the screen. Zoom with two fingers, the mouse wheel, or + and −.'),
-        item('book', 'Keep a case book', 'Evidence and statements are written down for you. Press N to read them, and M for the map.'),
-        item('hint', 'Ask for help', 'Press H for a hint. The first two about each clue are free. The third weakens your case, and says so first.'),
+        item('lantern', 'Walk and look', touch ? 'Tap where you want to go, or hold a finger down and walk after it. Tap the same place twice to hurry. Tap an object, a person or a door to use it. Zoom with two fingers.'
+          : 'Click where you want to go, or use the arrow keys or W A S D, with Shift to hurry. Near an object, a person or a door, press E or click the button at the foot of the screen. Zoom with the mouse wheel, or + and −.'),
+        item('book', 'Keep a case book', `Evidence and statements are written down for you. ${touch ? 'Tap the open book to read them, and the folded map to go to a room you have seen' : 'Press N to read them, and M for the map'}.`),
+        item('hint', 'Ask for help', `${touch ? 'Tap the lamp' : 'Press H'} for a hint. The first two about each clue are free. The third weakens your case, and says so first.`),
         item('seal', 'The Black Ledger', 'Three times tonight a collector will offer each of you a private deal. Every deal weakens the case, and nobody’s vote is read out until the end.'),
         item('lock', 'Name the killer', `${TEXT.chargeHelp} ${TEXT.chargeHead}`)),
       h('p', { class: 'fine' }, 'With two or more players, three discoveries on one shared screen end a turn. Online, everyone walks and searches at once. The case saves itself as you play.'),

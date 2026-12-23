@@ -11,7 +11,8 @@ const STEP = 1.15;      // how much nearer one press of + goes
 
 export function input(scene) {
   const down = new Set(); let press = null, shift = false;
-  const elsewhere = e => e.ctrlKey || e.metaKey || e.altKey || e.target?.closest?.('input,textarea,select,button,a,[contenteditable],[role=dialog]');
+  // A button on screen that has the focus keeps Enter and Space; the other keys still walk.
+  const elsewhere = e => e.ctrlKey || e.metaKey || e.altKey || !(e.target?.closest?.('.hud button') && !['Enter', 'Space'].includes(e.code)) && e.target?.closest?.('input,textarea,select,button,a,[contenteditable],[role=dialog]');
   const skip = e => { if (!e.repeat) scene.lens.skipGlance(); };
   for (const type of ['pointerdown', 'keydown']) window.addEventListener(type, skip, { capture: true });
   window.addEventListener('keydown', e => {
@@ -42,6 +43,7 @@ export function input(scene) {
 
   const at = pointer => scene.cameras.main.getWorldPoint(pointer.x, pointer.y), slack = pointer => (pointer.wasTouch ? FINGER : 8) * scene.lens.ratio / scene.lens.zoom;
   scene.input.on('pointerdown', pointer => {
+    document.activeElement?.blur();
     if (!scene.controls || scene.busy || !scene.room || gap) return;
     const p = at(pointer), target = scene.targetAt(p.x, p.y, slack(pointer));
     press = { pointer, since: scene.time.now, next: 0, target };

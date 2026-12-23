@@ -9,14 +9,18 @@ import { bus } from '../bus.js';
 
 const CONTROLS = { dials, notes, choice: plates, time: clock };
 
-/** Resolves when the puzzle is put down. If it was solved, the clue it gives is shown first. */
-export async function puzzleScreen(puzzle) {
+/** What the wheels stood at when the box was last put down. */
+const dialled = new Map();
+
+/** `letters` opens the private pages, where the numbers are. Resolves when the puzzle is put down. If it was solved, the clue it gives is shown first. */
+export async function puzzleScreen(puzzle, { letters = null } = {}) {
   audio.play('click');
+  if (puzzle.kind === 'notes') audio.duck(.1); // nobody can pick out four notes over a nocturne
   let done = false;
   const result = h('p', { class: 'puzzle-result', role: 'status' });
   const panel = openPanel({
-    label: puzzle.title, kind: 'sheet', className: `puzzle puzzle-${puzzle.kind}`,
-    build: () => [h('h2', {}, puzzle.title), h('p', { class: 'puzzle-prompt' }, puzzle.prompt), CONTROLS[puzzle.kind](puzzle, attempt), result],
+    label: puzzle.title, kind: 'sheet', className: `puzzle puzzle-${puzzle.kind}`, outside: false,
+    build: () => [h('h2', {}, puzzle.title), h('p', { class: 'puzzle-prompt' }, puzzle.prompt), CONTROLS[puzzle.kind](puzzle, attempt, { letters, result }), !result.parentNode && result],
   });
 
   async function attempt(answer) {
@@ -49,22 +53,25 @@ export async function puzzleScreen(puzzle) {
   bus.on('online:case', beaten);
 
   const clue = await panel.closed;
+  if (puzzle.kind === 'notes') audio.duck(false);
   bus.off('online:case', beaten);
   if (game.found.has(puzzle.clue)) await clueCard(clue || game.clue(puzzle.clue), { isNew: true });
 }
 
 // ---- three brass wheels ------------------------------------------------------------------------
-function dials({ dials: symbols }, attempt) {
-  const values = symbols.map(() => 0);
-  const wheels = symbols.map((symbol, i) => wheel(symbol, v => { values[i] = v; }));
+function dials({ id, dials: symbols }, attempt, { letters }) {
+  const values = dialled.get(id) || symbols.map(() => 0); dialled.set(id, values);
+  const wheels = symbols.map((symbol, i) => wheel(symbol, values[i], v => { values[i] = v; }));
   return h('div', {},
     h('div', { class: 'wheels' }, wheels),
-    h('div', { class: 'row' }, button('Try the lid', () => attempt([...values]), { class: 'button primary' })));
+    h('div', { class: 'row' }, 
+      letters && button(game.solo || game.online ? 'Read my letters' : 'Read private letters', letters, { class: 'button quiet' }),
+      button('Try the lid', async () => { if (await attempt([...values])) dialled.delete(id); }, { class: 'button primary' })));
 }
 
-function wheel(symbol, onChange) {
+function wheel(symbol, value, onChange) {
   const STEP = 52;
-  let value = 0, turn = 0, drag = null;
+  let turn = 0, drag = null;
   const strip = h('div', { class: 'wheel-strip', 'aria-hidden': 'true' }, Array.from({ length: 5 }, () => h('span')));
   const drum = h('div', { class: 'drum', role: 'spinbutton', tabindex: '0', 'aria-label': `The ${symbol} wheel`, 'aria-valuemin': 0, 'aria-valuemax': 9 }, strip);
 
@@ -146,7 +153,7 @@ const PLATES = {
   plate_7: [['iris', 'guarded']], plate_8: [['vera', 'shaken'], ['iris', 'shaken']], plate_9: [['iris', 'calm', 'blurred close']], plate_10: [],
 };
 
-function plates({ options }, attempt) {
+function plates({ options }, attempt, { result }) {
   let at = 0;
   const glass = h('div', { class: 'glass', 'aria-hidden': 'true' });
   const words = h('p', { class: 'plate-words', 'aria-live': 'polite' });
@@ -160,10 +167,11 @@ function plates({ options }, attempt) {
     [...rack.children].forEach((p, j) => p.setAttribute('aria-pressed', j === i));
     glass.replaceChildren(h('span', { class: 'glass-case' }), ...PLATES[options[i].id].map(([who, expr, blur]) => h('span', { class: `sitter ${blur || ''}` }, face(who, { expr }))), h('span', { class: 'glass-number' }, String(i + 1)));
     glass.classList.toggle('black', !PLATES[options[i].id].length);
-    words.replaceChildren(h('b', {}, options[i].label), ` ${options[i].text}`);
+    words.replaceChildren(h('b', {}, `${options[i].label}.`), ` ${options[i].text}`);
   }
   lift(0);
-  return h('div', {}, glass, words, rack, h('div', { class: 'row' }, button('It was this one', () => attempt(options[at].id), { class: 'button primary' })));
+  return h('div', {}, glass, words, result, rack, // the answer comes above the rack, where a phone still shows it
+    h('div', { class: 'row' }, button('It was this one', () => attempt(options[at].id), { class: 'button primary' })));
 }
 
 // ---- the cough ----------------------------------------------------------------------------------

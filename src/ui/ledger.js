@@ -6,6 +6,7 @@ import { privately, passTo, openEnvelope, returnLantern, secretPanel } from './p
 import { holdButton, arrowsBetween } from './hold.js';
 import { game } from '../case.js';
 import { audio } from '../audio.js';
+import { world } from '../world/index.js';
 import { TEXT, fill } from '../data/rules.js';
 
 /** Runs one vote from wherever it stands until the whole table has sealed. */
@@ -25,6 +26,7 @@ export async function voteScreens(round) {
 
 async function interrupt() {
   audio.play('thunder');
+  world.stage('interrupt');
   const panel = openPanel({ label: 'The Black Ledger', kind: 'scene', className: 'interrupt', dismissible: false, build: () => [icon('seal'), h('p', { role: 'status', tabindex: '-1', 'data-focus': true }, TEXT.interrupt)] });
   await wait(game.settings.reducedMotion ? 1400 : 2200);
   panel.close();
@@ -52,7 +54,7 @@ function ballot(round, id) {
 }
 
 const stillWriting = () => game.unsealed.length > 0 && game.online && h('p', { class: 'fine' }, `${names(game.unsealed)} ${game.unsealed.length > 1 ? 'are' : 'is'} still choosing. You need not wait.`);
-const names = ids => ids.map(id => game.nameOf(id)).join(' and ');
+const names = ids => ids.map(id => game.nameOf(id)).join(', ').replace(/, ([^,]*)$/, ' and $1');
 
 const closing = () => ask({
   label: 'The Black Ledger', className: 'ledger-look closing', dismissible: false,

@@ -27,7 +27,7 @@ export const intro = [
     text: 'Edmund never lets anyone watch him play. The doors were shut, the house was told to listen, and the nocturne began while you were still hanging up wet coats.' },
   { id: 'shot', time: '9:17 pm', room: 'hall', stage: 'White light. One shot. The clock case bursts.', sound: 'gunshot',
     text: 'You had been two minutes in the hall when a bullet came through the study door and killed a clock. Behind the other door, the piano did not miss a note.' },
-  { id: 'door', time: '9:25 pm', room: 'study', stage: 'Shoulders against oak. The lock gives.',
+  { id: 'door', time: '9:25 pm', room: 'study', stage: 'Shoulders against oak. The lock gives.', sound: 'crash',
     text: 'It took you eight minutes to break the study door, with your backs to the house and anyone free to pass behind you. Rain blew in at an open window. Edmund lay dead beside his desk.' },
   { id: 'begin', time: '9:30 pm', room: 'hall', stage: 'The nocturne, beginning again.',
     text: 'The tide has the causeway until dawn. Three guests remain, and one of them has lied to you already. Across the hall, the music is still playing.' },
@@ -90,7 +90,7 @@ export const clues = [
     tags: ['time_of_death'], requires: [],
     hints: ['The shot broke more than the silence.', 'Look at the tall clock in the entrance hall.'] },
 
-  { id: 'body', room: 'study', object: 'Beneath the dust sheet', title: 'Edmund Vale',
+  { id: 'body', room: 'study', object: 'Look beneath the dust sheet', title: 'Edmund Vale',
     text: 'One wound, and powder burns on the shirt: whoever fired was within arm’s reach. The door key is in his own waistcoat pocket, and the open desk drawer holds only a revolver’s shape in green baize. Two fingers of his right hand are drawn tight to the palm by an old injury.',
     shortNote: 'Shot at arm’s length with his own missing revolver. He had locked the door himself. Old injury to the right hand.',
     tags: ['he_met_someone', 'could_not_play', 'weapon'], requires: [],
@@ -145,7 +145,7 @@ export const clues = [
     tags: ['alibi_record', 'no_live_player'], requires: ['q_felix_where', 'q_iris_saw'],
     hints: ['Two people have something to say about the recital: whoever says they were playing, and whoever watched the hall.', 'Ask at the piano who was playing, and ask Miss Bell what she saw. Then look closely at the piano keys.', 'Go to the music room and look at the lower keys of the piano, under the lilies.'] },
 
-  { id: 'piano_drawer', room: 'music', object: 'Piano, hidden drawer', title: 'The letter in the piano', puzzle: 'piano',
+  { id: 'piano_drawer', room: 'music', object: 'Piano fretwork', title: 'The letter in the piano', puzzle: 'piano',
     text: '“Vera, you were always quicker than me. I have put the relief money back with our own silver, and the disc will hold the house while I see one of them alone, for someone I trusted ought to have the chance to explain. After that we shall be poor and honest. E.”',
     shortNote: 'The recital was a record. Edmund used it to meet, in private, someone he had trusted with the fund.',
     tags: ['alibi_record', 'motive_fund', 'clears_vera_motive'], requires: ['piano_keys'],
@@ -218,7 +218,7 @@ export const puzzles = [
     title: 'Four notes', prompt: 'The piano is in tune and nobody has asked it anything all night. Which four notes?',
     keys: ['C', 'D', 'E', 'F', 'G', 'A', 'B'], answer: ['E', 'G', 'C', 'D'],
     wrong: ['The notes hang in the air and nothing answers.', 'Close enough to be sad. Not close enough.', 'Wrong. The order matters to somebody.'],
-    solved: 'The opening of the nocturne. Something clicks behind the fretwork, and a shallow drawer slides out.' },
+    solved: 'Four notes, and none of them from the nocturne. Something clicks behind the fretwork, and a shallow drawer slides out.' },
 
   { id: 'plates', kind: 'choice', room: 'gallery', clue: 'plate_camera', requires: ['hall_clock', 'programme'],
     title: 'The glass plates',
@@ -244,7 +244,7 @@ export const puzzles = [
     title: 'A small sound', prompt: 'A cough at 9:11, at 9:14, and as the gun went off at 9:17. If nothing changed, when would it come next?',
     answer: '9:20', range: ['9:18', '9:29'],
     wrong: ['No. Count the gap between one and the next.', 'Too neat a sound for so untidy an answer. Try again.'],
-    solved: '9:20. And 9:23, and 9:26, while you stood in the hall with splinters in your sleeves.' },
+    solved: '9:20. And 9:23, while you stood in the hall with splinters in your sleeves, and 9:26, over the body.' },
 ];
 
 // ---------------------------------------------------------------------------------------------
@@ -428,17 +428,24 @@ export const guests = [
         answer: [
           { expr: 'angry', text: 'It was finished, that is what was wrong with it, and I have been Edmund Vale for three years: every note mine, and every bow his.' },
           { expr: 'calm', text: 'So you see, it could only have been me you heard. I am almost glad to say it.' }],
+        after: { requires: ['q_felix_cough'], answer: [
+          { expr: 'angry', text: 'It was finished. I have been Edmund Vale for three years: every note mine, and every bow his.' },
+          { expr: 'shaken', text: 'Even on the record. You have been listening to me all night, only not when I said.' }] },
         reveals: 'True in general and false tonight. His alibi now looks stronger.' },
 
       { id: 'q_felix_record', text: 'Who started the record?', requires: ['gramophone'],
         answer: [
           { expr: 'calm', text: 'I did; I stopped playing when you broke the door, and then I could not bear the quiet.' },
           { expr: 'guarded', text: 'Was that wrong of me? It seemed the decent thing, to let him finish.' }],
+        after: { requires: ['q_felix_cough'], answer: [
+          { expr: 'shaken', text: 'I did, at ten past nine, as he told me to. I have said so once, and I did not enjoy it.' }] },
         reveals: 'LIE 2: the record began after 9:25.' },
 
       { id: 'q_felix_keys', text: 'When did you last touch the piano?', requires: ['piano_keys', 'q_felix_where'],
         answer: [
           { expr: 'guarded', text: 'At twenty-five past nine. Both hands, the whole length of it, for a quarter of an hour. Why do you ask?' }],
+        after: { requires: ['q_felix_cough'], answer: [
+          { expr: 'shaken', text: 'Not tonight. You have the record, and you have the pollen. What more do you want from a man’s hands?' }] },
         reveals: 'LIE, contradicted by the unbroken pollen.' },
 
       { id: 'q_felix_cough', text: 'Whose cough was in the music?', requires: ['q_vera_cough', 'q_felix_where'],
@@ -588,7 +595,7 @@ export const confront = {
   },
   hall_clock: {
     vera: { expr: 'calm', text: 'It was his grandfather’s, and it never kept time either.' },
-    felix: { expr: 'calm', text: 'Nine-seventeen. I was in the slow section, where people cough.' },
+    felix: { expr: 'calm', text: 'Nine-seventeen. I was in the slow section, where people cough.', after: { requires: ['q_felix_cough'], expr: 'shaken', text: 'Nine-seventeen. The needle was in the slow section. I was only in the room.' } },
     iris: { expr: 'calm', text: 'Nine-seventeen agrees with mine. I wrote it on my cuff.' },
   },
   body: {
@@ -644,7 +651,7 @@ export const confront = {
   muddy_tracks: {
     vera: { expr: 'calm', text: 'My shoes are satin. They would not have lasted to the fountain.' },
     felix: { expr: 'calm', text: 'The gardener, surely. They do leave feet everywhere.' },
-    iris: { expr: 'guarded', text: 'The gardener went across at five with the others. I counted them out.' },
+    iris: { expr: 'guarded', text: 'The gardener went across at five, and the house staff before dinner. I counted them out.' },
   },
   wet_shoes: {
     vera: { expr: 'calm', text: 'I would be shot first. Forgive me, that was poor taste.' },
@@ -709,10 +716,10 @@ export const events = [
   { id: 'ev_carbon', title: 'Something on the fire', trigger: { all: ['q_iris_money'], minClues: 0, room: 'study' },
     effects: { moves: [{ guest: 'iris', room: 'study', x: 390, y: 800 }] },
     beats: [
-      { expr: 'calm', text: 'Iris is kneeling at the study grate with a sheet of blue carbon paper. She has been holding it near the fire for some time, and it has not caught.' },
+      { expr: 'calm', text: 'Iris has got here before you. She is standing at the study grate with a sheet of blue carbon paper, held near enough to the fire to scorch, and it has not caught.' },
       { speaker: 'iris', expr: 'shaken', text: 'It is the copy of the voucher. The sum is typed, but the payee was written in afterwards, in different ink.' },
       { speaker: 'iris', expr: 'guarded', text: 'It shows that I signed a blank. It also shows that I was a fool, and I could not decide which mattered more.' },
-      { expr: 'calm', text: 'She holds it out to you. Edmund lies ten feet away, and she has not once turned her back on him.' }] },
+      { expr: 'calm', text: 'She holds it out to you. Edmund lies ten feet away, and she has not once looked round.' }] },
 
   { id: 'ev_terrace', title: 'The terrace door', trigger: { all: ['ev_silence', 'muddy_tracks', 'wet_shoes'], minClues: 0, room: 'garden' },
     effects: { moves: [{ guest: 'felix', room: 'hall', x: 1050, y: 620 }] },

@@ -10,6 +10,7 @@ const SPRING = .22;         // seconds
 const WIDE = .62, FURTHEST = .5, CLOSEST = 1.9; // CSS pixels to a room pixel: people are easy to see from WIDE on, and a player may go from FURTHEST to CLOSEST
 const UPRIGHT = .74;        // how much of an upright screen's height the room takes
 const LEAN = 1.45, LEAN_CALM = 1.15;
+const PAST = .04;           // how much of the screen may lie past the room's edge while the view leans in
 const MARGIN = 14;          // CSS pixels between people and a panel
 const PROMPT = 72;          // CSS pixels the button for a doorway needs, kept free before it appears
 const SHADE = 128;          // room pixels: the deepest soft edge when the view goes past a wall
@@ -90,8 +91,10 @@ export class Lens {
         if (fit < this.cover && !focus.all) continue;
         const home = this.#home(box, zoom), place = (v, a, b, half, size) => between(a + m + half < b - m - half ? between(v, a + m + half, b - m - half) : (a + b) / 2, Math.min(half + m, size / 2), Math.max(size - half - m, size / 2));
         const x = place(home.x, gap[0], gap[2], bw * zoom / 2, this.w), y = place(home.y, gap[1], gap[3], bh * zoom / 2, this.h);
-        const score = Math.min(fit, most) / most - Math.hypot(x - home.x, y - home.y) / (this.w + this.h);
-        if (score > best) { best = score; this.aim = { box, zoom, clear: fit >= this.cover, x: (box[0] + box[2]) / 2 - (x - this.w / 2) / zoom, y: (box[1] + box[3]) / 2 - (y - this.h / 2) / zoom }; }
+        const camX = this.#keepIn((box[0] + box[2]) / 2 - (x - this.w / 2) / zoom, this.w / zoom, WORLD_W), camY = this.#keepIn((box[1] + box[3]) / 2 - (y - this.h / 2) / zoom, this.h / zoom, WORLD_H);
+        const under = boxes.reduce((sum, b) => sum + covered(this.#onScreen(box, { x: camX, y: camY, zoom }), b), 0);
+        const score = Math.min(fit, most) / most - 2 * under - Math.hypot(x - home.x, y - home.y) / (this.w + this.h);
+        if (score > best) { best = score; this.aim = { box, zoom, clear: fit >= this.cover, x: camX, y: camY }; }
       }
       if (this.aim) return;
     }
@@ -103,6 +106,8 @@ export class Lens {
     const x = (box[0] + box[2]) / 2, y = (box[1] + box[3]) / 2, camX = this.#inside(x, this.w / zoom / 2, WORLD_W), camY = this.#inside(y + .06 * this.h / zoom, this.h / zoom / 2, WORLD_H);
     return { camX, camY, x: (x - camX) * zoom + this.w / 2, y: (y - camY) * zoom + this.h / 2 };
   }
+  /** The middle of a view this wide, moved so that little of it lies past the room. */
+  #keepIn(v, wide, size) { const low = wide * (.5 - PAST), high = size - low; return low > high ? size / 2 : between(v, low, high); }
   #onScreen(box, { x, y, zoom }) { return [(box[0] - x) * zoom + this.w / 2, (box[1] - y) * zoom + this.h / 2, (box[2] - x) * zoom + this.w / 2, (box[3] - y) * zoom + this.h / 2]; }
   /** Would a panel cut across this part of the room? */
   hides(box) { return Boolean(this.aim && !this.focus?.all && this.panels.some(b => covered(this.#onScreen(box, this.aim), b) > .08)); }

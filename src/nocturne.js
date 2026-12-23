@@ -1,8 +1,10 @@
 // Edmund's record: the opening of Chopin's Nocturne Op. 9 No. 2 (1832), with a plain middle section and close of our own,
-// played on a felted piano and rendered once into a buffer, with somebody's small cough at the same place every time round.
+// played on a felted piano and rendered once into a buffer. The record is three minutes long: the piece twice over, with
+// somebody's small cough once in every three minutes, which audio.js puts in as it comes round.
 const RATE = 22050, BPM = 54;                 // dotted-quarter beats a minute; four to a bar, three quavers to a beat
 const TAIL = .8;                               // seconds a note takes to die once it is let go
-const COUGH_AT = 22;                          // in beats from the first bar
+const COUGH_BEAT = 22;                        // from the first bar
+export const SIDE = 180;                       // seconds of the record before it begins again
 
 // Left hand, one entry a beat: [bass, lower pair, upper pair]
 const L = {
@@ -59,7 +61,7 @@ function score() {
 /** Painted a few seconds at a time and joined, because one long pass keeps every note alive for the whole piece. */
 export async function renderNocturne() {
   const Offline = window.OfflineAudioContext || window.webkitOfflineAudioContext, notes = score();
-  const total = new Float32Array(Math.ceil((clock(harmony.length) + 2.6) * RATE)), PART = 4;
+  const total = new Float32Array(Math.ceil(SIDE / 2 * RATE)), PART = 4;
   for (let from = 0; from * RATE < total.length; from += PART) {
     const part = notes.filter(n => n.t >= from && n.t < from + PART); if (!part.length) continue;
     const ctx = new Offline(1, Math.ceil((Math.max(...part.map(n => n.t + n.hold)) + TAIL - from) * RATE), RATE);
@@ -68,11 +70,10 @@ export async function renderNocturne() {
     for (let i = 0, y = 0; i < fd.length; i++) { y += (Math.random() * 2 - 1 - y) * .12; fd[i] = y * Math.exp(-i / 180); }
     const kit = { ctx, out, felt, low: wave(ctx, [0, 1, .55, .3, .14, .08, .04]), high: wave(ctx, [0, 1, .3, .09, .035, .012]) };
     for (const n of part) strike(kit, { ...n, t: n.t - from });
-    const at = clock(COUGH_AT); if (at >= from && at < from + PART) cough(ctx, at - from, .3, ctx.destination);
     const d = (await ctx.startRendering()).getChannelData(0), start = Math.round(from * RATE);
     for (let i = 0; i < d.length && start + i < total.length; i++) total[start + i] += d[i];
   }
-  return { rate: RATE, samples: total };
+  return { rate: RATE, samples: total, coughAt: clock(COUGH_BEAT) };
 }
 
 /** A small dry cough: two puffs of breath with a little voice under them. */

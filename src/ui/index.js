@@ -32,6 +32,8 @@ export function startUI() {
     director.arrive();
   });
 
+  bus.on('waiting', ({ id }) => hud.say(`${game.roomInfo(id).name}…`));
+
   connectOnline(root, hud, () => director.remote());
 
   const keys = { n: 'notebook', m: 'map', h: 'hint', escape: 'menu', t: 'chat' };

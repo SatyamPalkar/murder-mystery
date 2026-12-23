@@ -134,7 +134,7 @@ export function createDirector(hud) {
     await world.closeUp(id);
     if (seen.kind === 'clue') await clueCard(seen.clue, seen);
     else if (seen.kind === 'locked') await lockedCard(seen);
-    else await puzzleScreen(seen.puzzle);
+    else await puzzleScreen(seen.puzzle, { letters: readPrivate });
     world.closeUp(null);
   };
 
@@ -154,19 +154,21 @@ export function createDirector(hud) {
       if (game.phase !== 'play') return;
       if (game.unsealed.length && !(game.online && await waitForVotes())) return;
     }
+    hud.el.classList.add('aside'); // nobody is walking about now, and the room is not the one it names
     await inTime(world.gather?.());
     await chargeOpening();
     await chargeScreen();
-    if (game.phase === 'over') return; // they stay for the ending
+    if (game.phase === 'over') { hud.el.classList.remove('aside'); return; } // they stay for the ending
     await settle();
     await inTime(world.disperse?.());
+    hud.el.classList.remove('aside');
   }
 
   async function notebook() {
     const choice = await notebookScreen();
     if (choice?.do === 'charge') await nameKiller();
     else if (choice?.do === 'private') await readPrivate();
-    else if (choice?.do === 'puzzle') await puzzleScreen(choice.puzzle);
+    else if (choice?.do === 'puzzle') await puzzleScreen(choice.puzzle, { letters: readPrivate });
   }
 
   async function readPrivate() {
@@ -180,11 +182,14 @@ export function createDirector(hud) {
   }
 
   async function menu() {
-    const choice = await menuScreen();
-    if (choice === 'private') await readPrivate();
-    else if (choice === 'settings') await settingsScreen();
-    else if (choice === 'help') await helpScreen();
-    else if (choice === 'title') await title();
+    let choice;
+    while (['private', 'settings', 'help', undefined].includes(choice)) {
+      choice = await menuScreen() || 'resume';
+      if (choice === 'private') await readPrivate();
+      else if (choice === 'settings') await settingsScreen();
+      else if (choice === 'help') await helpScreen();
+    }
+    if (choice === 'title') await title();
   }
 
   /** Online: something was done on another screen. */

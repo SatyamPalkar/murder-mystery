@@ -9,7 +9,7 @@ const within = (a, b) => [Math.max(a[0], b[0]), Math.max(a[1], b[1]), Math.min(a
 export const covered = (a, b) => { const c = within(a, b); return real(c) ? (c[2] - c[0]) * (c[3] - c[1]) / ((a[2] - a[0]) * (a[3] - a[1])) : 0; };
 
 /** The buttons and words that stay on screen while people walk. */
-export const hudBoxes = () => [...document.querySelectorAll('.hud button, .hud-place, .hud-lantern, .caption')].map(boxOf).filter(real);
+export const hudBoxes = () => [...document.querySelectorAll('.hud button, .hud-place, .hud-lantern, .friend, .caption')].map(boxOf).filter(real);
 
 /** How far the buttons reach in from the top and bottom edges in the middle of the screen, where doorways are. */
 export function hudDepth() {
