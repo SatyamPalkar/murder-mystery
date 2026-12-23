@@ -4,6 +4,7 @@ import { ask } from './panels.js';
 import { typeInto } from './typing.js';
 import { game, TEXT_SPEEDS } from '../case.js';
 import { audio } from '../audio.js';
+import { world } from '../world/index.js';
 
 export const CREDIT = 'Made with Phaser 3, © Phaser Studio Inc. and contributors, and PeerJS, © Michelle Bu and Eric Zhang. People based on Microsoft Rocketbox avatars, © Microsoft. All under the MIT licence.';
 const SPEED_NAMES = { slow: 'Slow', normal: 'Normal', fast: 'Fast', instant: 'At once' };
@@ -25,6 +26,8 @@ export function settingsScreen() {
       onchange: () => key === 'sound' && audio.play('click'),
     }), out);
   };
+  const nearness = () => `${Math.round(world.nearness * 100)}%`, near = h('output', {}, nearness());
+  const zoom = h('label', { class: 'setting' }, h('span', {}, 'Zoom'), h('input', { type: 'range', min: 0, max: 100, step: 5, value: world.nearness * 100, oninput: e => { world.nearness = e.target.value / 100; near.textContent = nearness(); } }), near);
   const toggle = (key, label, note) => h('label', { class: 'setting toggle' },
     h('span', {}, label, h('small', {}, note)),
     h('input', { type: 'checkbox', role: 'switch', checked: game.settings[key], onchange: e => change({ [key]: e.target.checked }) }), h('span', { class: 'switch', 'aria-hidden': 'true' }));
@@ -37,7 +40,7 @@ export function settingsScreen() {
     label: 'Settings', kind: 'sheet', className: 'settings',
     build: () => [
       h('h2', {}, 'Settings'),
-      slider('sound', 'Sounds'), slider('music', 'Music'), speeds, sample,
+      slider('sound', 'Sounds'), slider('music', 'Music'), zoom, h('p', { class: 'fine' }, 'You can also zoom with two fingers, the mouse wheel, or + and −.'), speeds, sample,
       toggle('reducedMotion', 'Reduce movement', 'No rain, drifting or typing text'),
       toggle('tapToSeal', 'Tap twice instead of holding', 'For votes and for signing a charge'),
       h('p', { class: 'fine' }, CREDIT),

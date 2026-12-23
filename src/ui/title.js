@@ -114,7 +114,7 @@ export function helpScreen() {
     build: () => [
       h('h2', {}, 'How to play'),
       h('ul', { class: 'help-list' },
-        item('lantern', 'Walk and look', 'Tap or click where you want to go, or use the arrow keys or W A S D. Near an object, a person or a door, press E or tap the button at the foot of the screen.'),
+        item('lantern', 'Walk and look', 'Tap or click where you want to go, or use the arrow keys or W A S D. Near an object, a person or a door, press E or tap the button at the foot of the screen. Zoom with two fingers, the mouse wheel, or + and −.'),
         item('book', 'Keep a case book', 'Evidence and statements are written down for you. Press N to read them, and M for the map.'),
         item('hint', 'Ask for help', 'Press H for a hint. The first two about each clue are free. The third weakens your case, and says so first.'),
         item('seal', 'The Black Ledger', 'Three times tonight a collector will offer each of you a private deal. Every deal weakens the case, and nobody’s vote is read out until the end.'),

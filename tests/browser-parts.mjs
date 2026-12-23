@@ -741,6 +741,44 @@ await all(tapOn(t), tapOn(b));
     await t.check('If the browser refuses to save, the game says so and still plays', async () => { await t.open('desktop', { blockStorage: true }); await t.sees(/keep the page open/); await t.press('New case'); await t.press(/^Ash/); await t.press('Begin alone'); await throughOpening(t, 1); });
   } },
 
+  view: { group: 'How much of the room you see', async play(t) {
+    const seen = () => t.view.evaluate(() => { const { lens: { view: v }, player: p } = __game.world.scene; return { width: v.w / 1512, zoom: 1 / v.unit, tall: (p.box[3] - p.box[1]) / v.unit }; });
+    const settled = async () => { for (let last = 0, now; (now = (await seen()).zoom) && Math.abs(now - last) > .001; last = now) await t.page.waitForTimeout(400); return seen(); };
+    for (const [size, name, width, tall] of [['desktop', 'a computer shows the whole width', .99, 150], ['tablet', 'a tablet shows nearly the whole width', .85, 120], ['phone', 'a phone shows two fifths of the width', .4, 110], ['sideways', 'a phone on its side shows most of the width', .85, 110]]) {
+      await t.check(`To begin with, ${name}, and people are easy to see`, async () => {
+        await t.open(size, start('hall')); await carryOn(t); const v = await settled();
+        assert.ok(v.width >= width && v.tall >= tall, JSON.stringify(v));
+      });
+    }
+    await t.check('Two fingers bring the view nearer and take it further away, without walking off', async () => {
+      await t.open('phone', start('hall')); await carryOn(t); const before = await settled(), cdp = await t.context.newCDPSession(t.page);
+      const spot = await t.view.evaluate(() => { const { x, y } = __game.world.scene.player; return [x, y]; });
+      const pinch = async (from, to) => {
+        const points = d => [{ x: 195 - d, y: 420, id: 1 }, { x: 195 + d, y: 420, id: 2 }];
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: points(from) });
+        for (let i = 1; i <= 8; i++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: points(from + (to - from) * i / 8) }); await t.page.waitForTimeout(30); }
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      };
+      await pinch(50, 95); const near = await settled(); assert.ok(near.zoom > before.zoom * 1.5, `${before.zoom} ${near.zoom}`);
+      await pinch(150, 30); const far = await settled(); assert.ok(far.zoom < before.zoom, `${before.zoom} ${far.zoom}`);
+      const now = await t.view.evaluate(() => { const { x, y } = __game.world.scene.player; return [x, y]; }); assert.ok(Math.hypot(now[0] - spot[0], now[1] - spot[1]) < 40, `${spot} ${now}`);
+    });
+    await t.check('With the view as far away as it goes, a clue can still be tapped on a phone', async () => { await t.examine('hall_clock'); await closeCard(t); });
+    await t.check('The wheel and the + and − keys do the same on a computer', async () => {
+      await t.open('desktop', start('hall')); await carryOn(t); const a = (await settled()).zoom;
+      await t.page.mouse.move(700, 500); await t.page.mouse.wheel(0, -300); const b = (await settled()).zoom; assert.ok(b > a * 1.1);
+      await t.key('+'); const c = (await settled()).zoom; assert.ok(c > b * 1.05); await t.key('-'); await t.key('-'); assert.ok((await settled()).zoom < c);
+    });
+    await t.check('The zoom is remembered after a reload', async () => {
+      const a = (await settled()).zoom; await t.page.waitForTimeout(600); await t.reload(); await carryOn(t); assert.ok(Math.abs((await settled()).zoom - a) < .01);
+    });
+    await t.check('The slider in the settings moves it too, and fits a phone', async () => {
+      await t.open('phone', start('hall')); await carryOn(t); const a = (await settled()).zoom;
+      await t.press('Menu'); await t.press('Settings'); await t.view.getByLabel(/^Zoom/).fill('100'); assert.deepEqual(await t.layoutFaults(), []); await t.press('Close'); await t.walking();
+      assert.ok((await settled()).zoom > a * 1.5);
+    });
+  } },
+
   frames: { group: 'Saves, blocked storage and other conditions', async play(t) {
     for (const [name, path] of [['The game plays inside another page', '/frame'], ['The game plays inside another page that cuts it off from its own site', '/isolated']]) await t.check(name, async () => { await t.open('desktop', { path }); await t.press('New case'); await t.press(/^Ash/); await t.press('Begin alone'); await throughOpening(t, 1); await t.examine('hall_clock'); });
     await t.check('A device set to reduce movement gets no rain, drifting or typing', async () => {

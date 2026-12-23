@@ -348,7 +348,7 @@ export class WorldScene extends window.Phaser.Scene {
       const near = 1 - between((Math.hypot(p.lantern.x - g.c.at[0], p.y - 40 - g.c.at[1]) - 70) / 330, 0, 1), beat = this.calm ? .7 : .6 + .4 * Math.sin(t * 2.2 + g.seed);
       const want = show ? (g.marked ? .75 + .25 * beat : (.24 + .7 * near) * beat) : 0;
       g.star.alpha += (want - g.star.alpha) * Math.min(1, dt * 6);
-      g.star.setScale((g.marked ? .85 : .36 + .34 * near) * (.88 + .12 * beat)).setAngle(this.calm ? 0 : Math.sin(t * .7 + g.seed) * 12);
+      g.star.setScale(Math.max(1, unit * .85) * (g.marked ? .85 : .36 + .34 * near) * (.88 + .12 * beat)).setAngle(this.calm ? 0 : Math.sin(t * .7 + g.seed) * 12);
     }
     const v = this.lens.view, W = v.w / v.unit, H = v.h / v.unit;
     const people = [...this.actors.values()].map(a => a.box.map((q, i) => (q - (i % 2 ? v.y : v.x)) / v.unit)), taken = [...this.hud];
@@ -413,7 +413,7 @@ export class WorldScene extends window.Phaser.Scene {
     const everyone = Object.entries(held).map(([id, h]) => ({ a: Object.assign(this.actors.get(id), { x: spots[id].x, y: spots[id].y }), h }));
     const xs = Object.values(held).map(h => h.x), ys = Object.values(held).map(h => h.y);
     this.lens.frame([[Math.min(...xs) - 46, Math.min(...ys) - 196, Math.max(...xs) + 46, Math.max(...ys) + 14]], { all: true, strength: 1.3 });
-    this.lens.snap(this.player); if (!this.calm) this.lens.pushNow *= .93;
+    this.lens.snap(this.player); if (!this.calm) this.lens.now = Math.max(this.lens.cover, this.lens.now * .93);
     await Promise.all(everyone.map(({ a, h }) => new Promise(done => a.follow([h], () => { a.x = h.x; a.y = h.y; a.view0 = h.view; a.face(h.view); done(); }))));
     await new Promise(done => this.time.delayedCall(this.calm ? 100 : 500, done));
   }

@@ -3,6 +3,8 @@ import { WORLD_W, WORLD_H } from './rooms.js';
 import { Covers, covered } from './frame.js';
 
 const INWARD = .16;
+const WIDE = .62, FURTHEST = .5, CLOSEST = 1.9; // CSS pixels to a room pixel: people are easy to see from WIDE on, and a player may go from FURTHEST to CLOSEST
+const UPRIGHT = .74;        // how much of an upright screen's height the room takes
 const LEAN = 1.45, LEAN_CALM = 1.15;
 const MARGIN = 14;          // CSS pixels between people and a panel
 const PROMPT = 72;          // CSS pixels the button for a doorway needs, kept free before it appears
@@ -19,7 +21,8 @@ function* gaps(boxes, w, h, least) {
 
 export class Lens {
   constructor(scene) {
-    this.cam = scene.cameras.main; this.x = WORLD_W / 2; this.y = WORLD_H / 2; this.lead = { x: 0, y: 0 }; this.push = 1; this.pushNow = 1; this.focus = null; this.tremble = 0; this.calm = false;
+    this.cam = scene.cameras.main; this.x = WORLD_W / 2; this.y = WORLD_H / 2; this.lead = { x: 0, y: 0 }; this.push = 1; this.now = 1; this.ratio = 1; this.focus = null; this.tremble = 0; this.calm = false;
+    this.wish = 1; this.hurry = 0; // how much nearer than usual the player wants the view, and for how long it follows their fingers
     this.glance = null; this.linger = 0;
     this.exit = null;             // a doorway at the bottom of the room: where people stand before it, and its lower edge
     this.head = 0; this.foot = PROMPT; // CSS pixels of buttons along the top and bottom, which the view may pass the room's edges to clear
@@ -30,15 +33,28 @@ export class Lens {
 
   /** ratio: canvas pixels per CSS pixel. */
   resize(ratio) {
+    this.now *= ratio / this.ratio;
     const w = this.cam.scene.scale.width, h = this.cam.scene.scale.height, size = Math.sqrt(w * h) / ratio / 1000;
     this.ratio = ratio; this.w = w; this.h = h; this.head = 0; this.foot = PROMPT;
     this.cover = Math.max(w / WORLD_W, h / WORLD_H);
-    this.base = Math.max(this.cover, ratio * between(size, .98, 1.62));
+    // Walking about, a wide screen shows as much of the room as fills it. An upright phone goes further back than that, and the
+    // buttons lie over what the room leaves free. `near` is for leaning in.
+    const upright = h > w; this.near = Math.max(this.cover, ratio * between(size, .98, 1.62));
+    this.usual = Math.max(ratio * WIDE, this.cover * (upright ? UPRIGHT : 1));
+    this.least = upright ? Math.max(ratio * FURTHEST, w / WORLD_W) : this.cover; this.most = Math.max(this.near, ratio * CLOSEST);
     if (this.focus?.boxes) this.#begin(this.focus);
   }
   get zoom() { return this.cam.zoom; }
   /** The part of the room on screen, in room pixels. */
   get view() { const { zoom } = this, w = this.w / zoom, h = this.h / zoom, x = this.cam.scrollX + this.w / 2 - w / 2, y = this.cam.scrollY + this.h / 2 - h / 2; return { x, y, w, h, unit: this.ratio / zoom }; }
+
+  /** Where the player keeps the view, from 0 (as far as it goes) to 1 (as near). */
+  get nearness() { return Math.log(this.wanted / this.least) / Math.log(this.most / this.least); }
+  set nearness(v) { this.wish = this.least * (this.most / this.least) ** between(v, 0, 1) / this.usual; }
+  /** The zoom for walking about. */
+  get wanted() { return between(this.usual * this.wish, this.least, this.most); }
+  /** Nearer (k > 1) or further, at once: a wheel or two fingers are at work. */
+  zoomBy(k) { this.wish = between(this.wanted * k, this.least, this.most) / this.usual; this.hurry = .5; }
 
   /** Lean in on a point, or null to go back to following. `low` leaves room under it. */
   closeUp(point, strength = LEAN, low = .1) {
@@ -54,7 +70,7 @@ export class Lens {
   skipGlance() { this.glance = null; this.linger = 0; }
 
   shake(k) { if (!this.calm) this.tremble = Math.max(this.tremble, k); }
-  snap(target) { this.lead.x = this.lead.y = 0; this.linger = 0; this.past.x = this.past.y = 0; this.pushNow = this.push; this.update(0, target, true); }
+  snap(target) { this.lead.x = this.lead.y = 0; this.linger = 0; this.past.x = this.past.y = 0; this.update(0, target, true); }
 
   /** Read the open panel again, and move only if it now covers what is being shown. */
   reframe() {
@@ -62,7 +78,7 @@ export class Lens {
     const boxes = this.covers.read().map(b => b.map(v => v * ratio)); this.panels = boxes;
     if (this.aim?.clear && !boxes.some(b => covered(this.#onScreen(this.aim.box, this.aim), b))) return;
     this.aim = null;
-    const most = Math.max(this.cover, this.base * (this.calm ? LEAN_CALM : focus.strength)), m = MARGIN * ratio;
+    const most = Math.max(this.cover, this.near * (this.calm ? LEAN_CALM : focus.strength)), m = MARGIN * ratio;
     for (const box of focus.boxes) {
       const bw = box[2] - box[0], bh = box[3] - box[1]; let best = -Infinity;
       for (const gap of gaps(boxes, this.w, this.h, focus.all ? [1, 1] : [bw * this.cover, bh * this.cover])) {
@@ -87,14 +103,16 @@ export class Lens {
   /** Would a panel cut across this part of the room? */
   hides(box) { return Boolean(this.aim && !this.focus?.all && this.panels.some(b => covered(this.#onScreen(box, this.aim), b) > .08)); }
 
-  #inside(v, half, size, past = 0, below = 0, above = 0) { const low = Math.min(half, size / 2), high = Math.max(size - half, size / 2); return between(v, low - Math.max(past, above), high + Math.max(past, below)); }
+  /** Keeps the middle of the view where little shows but the room. A view larger than the room stays still, with the room between the buttons. */
+  #inside(v, half, size, past = 0, below = 0, above = 0) { let low = half - above, high = size + below - half; if (low > high) low = high = (low + high) / 2; return between(v, low - past, high + past); }
   #outside() { const hw = this.w / this.zoom / 2, hh = this.h / this.zoom / 2; return { x: Math.abs(this.x - this.#inside(this.x, hw, WORLD_W)), y: Math.abs(this.y - this.#inside(this.y, hh, WORLD_H)) }; }
 
   update(dt, target, snap = false) {
     const ease = k => snap ? 1 : 1 - Math.exp(-dt * k), { focus: f, aim } = this;
     this.lead.x += (target.vx * .42 - this.lead.x) * ease(1.6); this.lead.y += (target.vy * .36 - this.lead.y) * ease(1.6);
-    this.pushNow += ((aim ? aim.zoom / this.base : this.push) - this.pushNow) * ease(2.6);
-    const zoom = Math.max(this.cover, this.base * this.pushNow), hw = this.w / zoom / 2, hh = this.h / zoom / 2, unit = f ? 0 : this.ratio / zoom, below = this.foot * unit, above = this.head * unit;
+    this.hurry = Math.max(0, this.hurry - dt);
+    this.now += ((aim ? aim.zoom : f ? Math.max(this.cover, this.near * this.push) : this.wanted) - this.now) * ease(this.hurry && !f ? 16 : 2.6);
+    const zoom = this.now, hw = this.w / zoom / 2, hh = this.h / zoom / 2, unit = f ? 0 : this.ratio / zoom, below = this.foot * unit, above = this.head * unit;
     if (!f && this.glance) { if ((this.glance.left -= dt) < 0) { this.glance = null; this.linger = 1; } }
     const g = !f && this.glance; this.linger *= Math.exp(-dt * .9);
     // Near a wall the view leans back into the room, where there is something to see.

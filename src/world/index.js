@@ -37,6 +37,7 @@ export function boot() {
   }).then(async () => {
     fit(); new ResizeObserver(fit).observe(document.getElementById('game')); watchSpeed();
     await load(scene.textures, ['sheet:props', 'room:hall', 'room:cloakroom', 'sheet:ash']);
+    scene.lens.wish = game.settings.zoom; bus.on('zoomed', zoom => game.setSettings({ zoom }));
     bus.emit('ready');
   });
   return ready;
@@ -64,6 +65,9 @@ export const world = {
   async gather() { await ready; if (!scene.room) scene.setParty(game.active); await scene.gather().catch(scene.recover); },
   /** Undo gather(): everybody is back where they stood. */
   async disperse() { await ready; await scene.disperse().catch(scene.recover); },
+  /** How near the player keeps the view, 0 to 1. */
+  get nearness() { return scene?.lens?.nearness ?? 0; },
+  set nearness(v) { if (scene?.lens) { scene.lens.nearness = v; game.setSettings({ zoom: scene.lens.wish }); } },
   /** Online: is the detective between rooms just now? */
   get moving() { return Boolean(scene?.busy); },
   /** Online: a friend says something. */
