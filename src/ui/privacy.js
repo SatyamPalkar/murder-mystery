@@ -7,14 +7,27 @@ import { game } from '../case.js';
 import { audio } from '../audio.js';
 import { TEXT, fill } from '../data/rules.js';
 
-export async function passTo(id, message = fill(TEXT.pass, { name: game.nameOf(id) })) {
+/** Who was last handed the screen, as far as this page knows. */
+let holder = null;
+
+async function passPage(id, message, buttonText) {
   if (game.solo) return;
   audio.play('page');
   await ask({
     label: `Pass the screen to ${game.nameOf(id)}`, kind: 'scene', className: 'pass-screen', dismissible: false,
-    build: panel => h('div', { class: 'pass' }, face(id), h('p', {}, message),
-      button(fill(TEXT.passButton, { name: game.nameOf(id) }), () => panel.close(), { class: 'button primary', 'data-focus': true })),
+    build: panel => h('div', { class: 'pass' }, face(id), h('p', {}, message), button(buttonText, () => panel.close(), { class: 'button primary', 'data-focus': true })),
   });
+  holder = id;
+}
+
+/** Before something private: always shown, and everyone else is asked to look away. */
+export function passTo(id, message = fill(TEXT.pass, { name: game.nameOf(id) })) {
+  return passPage(id, message, fill(TEXT.passButton, { name: game.nameOf(id) }));
+}
+
+/** Before something everyone may see: skipped if that player already has the screen. */
+export async function shareWith(id) {
+  if (holder !== id) await passPage(id, fill(TEXT.shared, { name: game.nameOf(id) }), TEXT.sharedButton);
 }
 
 /** Shows a private panel to one detective, going back to the pass screen as often as the page is hidden. */
@@ -64,13 +77,20 @@ export async function openEnvelope(id) {
   return value;
 }
 
+/** The screen goes back to whoever holds the lantern: privately if an envelope is waiting for them. */
+export async function returnLantern() {
+  const id = game.active;
+  if (game.unreadEnvelope(id)) await privately(id, () => openEnvelope(id));
+  else await shareWith(id);
+}
+
 /** A detective's own letters, dealings and notes. */
 export async function privatePages(id) {
   await privately(id, async () => {
     if (await openEnvelope(id) === HIDDEN) return HIDDEN;
     return pagesPanel(id);
   });
-  await passTo(game.active);
+  await returnLantern();
 }
 
 function pagesPanel(id) {

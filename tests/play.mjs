@@ -58,6 +58,15 @@ export function investigate(game, { vote, stopAt = Infinity, puzzles = true, ski
     }
   }
 }
+
+/** Does what naming a killer asks for besides clues: sees every room and puts one question to each guest. */
+export function meetEveryone(game, vote) {
+  for (const room of walk(game)) { game.enterRoom(room); settle(game, vote); }
+  for (const guest of story.guests.filter(g => game.chargeGate.guests.includes(g.id))) {
+    game.ask(game.questionsFor(guest.id).find(q => !q.asked).id);
+    settle(game, vote);
+  }
+}
 const progress = game => game.flags.size + game.visited.size;
 
 function examine(game, id, puzzles) {

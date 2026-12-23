@@ -30,7 +30,7 @@ export function notebookScreen() {
           h('p', { class: 'fine' }, locked || TEXT.chargeReady),
           h('div', { class: 'row' },
             button('Private pages', () => panel.close({ do: 'private' }), { class: 'button quiet' }),
-            button('Name the killer', () => panel.close({ do: 'charge' }), { class: 'button primary', disabled: Boolean(locked) }))),
+            button(TEXT.chargeButton, () => panel.close({ do: 'charge' }), { class: 'button primary', disabled: Boolean(locked) }))),
       ];
     },
   });

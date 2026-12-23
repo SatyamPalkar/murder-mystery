@@ -72,6 +72,9 @@ export function makeShapes(textures) {
   shape('mote', 16, 16, radial([[0, .9], [.4, .35], [1, 0]]));
   shape('flame', 20, 36, radial([[0, 1], [.35, .6], [1, 0]], 1, 1.8));
   shape('ring', 128, 64, (g, w, h) => { g.translate(w / 2, h / 2); g.scale(1, .5); for (const [r, lw, a] of [[56, 7, .16], [56, 3, .55]]) { g.beginPath(); g.arc(0, 0, r, 0, 7); g.lineWidth = lw; g.strokeStyle = `rgba(255,255,255,${a})`; g.stroke(); } });
+  // Fades from the dark outside a room (top) to nothing.
+  shape('edge', 4, 64, (g, w, h) => { const d = g.createLinearGradient(0, 0, 0, h); [[0, 1], [.25, .82], [.6, .3], [1, 0]].forEach(([p, a]) => d.addColorStop(p, `rgba(5,6,10,${a})`)); g.fillStyle = d; g.fillRect(0, 0, w, h); });
+  shape('arrow', 20, 28, (g, w, h) => { g.beginPath(); g.moveTo(4, 5); g.lineTo(w - 4, h / 2); g.lineTo(4, h - 5); g.lineWidth = 7; g.lineCap = g.lineJoin = 'round'; g.strokeStyle = '#0a0806'; g.stroke(); g.lineWidth = 3; g.strokeStyle = '#ffe7bd'; g.stroke(); });
   shape('drop', 4, 26, (g, w, h) => { const d = g.createLinearGradient(0, 0, 0, h); d.addColorStop(0, 'rgba(255,255,255,0)'); d.addColorStop(.85, 'rgba(255,255,255,.55)'); d.addColorStop(1, 'rgba(255,255,255,.95)'); g.fillStyle = d; g.beginPath(); g.moveTo(w / 2, 0); g.lineTo(w * .85, h - 2); g.arc(w / 2, h - 2, 1.4, 0, 3.2); g.closePath(); g.fill(); });
   // A cast shadow: darkest at the feet (left edge), widening and fading away from them.
   shape('shade', 192, 64, (g, w, h) => {

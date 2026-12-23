@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import * as story from '../src/data/story.js';
 import { ROUNDS, NUMBERS, TEXT } from '../src/data/rules.js';
 import { SAVE_KEY } from '../src/case.js';
-import { CAST, RIGHT, memory, open, newTable, settle, investigate, charge } from './play.mjs';
+import { readFileSync } from 'node:fs';
+import { CAST, RIGHT, memory, open, newTable, settle, investigate, meetEveryone, charge } from './play.mjs';
 
 const deal = () => 'deal';
 const WRONG = { who: 'vera', why: 'fame', how: 'partner' };
@@ -86,6 +87,7 @@ describe('Every ending can be reached', () => {
   test('The ending reads out all three votes and lists the clues you missed', () => {
     const { game } = newTable(2);
     investigate(game, { stopAt: 9 });
+    meetEveryone(game);
     const [who, why, how] = game.found;
     for (const answers of [WRONG, { ...WRONG, who: 'iris' }]) assert.ok(charge(game, { answers, proofs: { who, why, how } }));
     assert.deepEqual(game.ending().pages.filter(p => p.kind === 'vote').map(p => p.roundId), ROUNDS);
@@ -99,15 +101,42 @@ describe('Naming the wrong person has a price', () => {
   test('You cannot name anyone before nine clues', () => {
     const { game } = newTable(1);
     investigate(game, { stopAt: 8 });
+    meetEveryone(game);
     assert.equal(game.openCharge(), false);
-    assert.equal(game.chargeLockText(), TEXT.chargeLockedOne);
+    assert.equal(game.chargeLockText(), 'Before you can name anyone, you must find 1 more clue.');
     assert.equal(charge(game), false);
   });
-  test('A failed first charge says how much holds, but not which part', () => {
+  test('Nine clues are not enough until you have seen five rooms and questioned every guest', () => {
+    const { game } = newTable(1);
+    settle(game);
+    for (const id of ['hall_clock', 'invitation', 'body', 'torn_silk', 'open_window', 'torn_envelope', 'deeds_letter', 'gramophone', 'programme']) { game.inspect(id); settle(game); }
+    assert.equal(game.found.size, 9);
+    for (const id of ['study', 'music', 'garden']) game.enterRoom(id);
+    settle(game);
+    game.ask('q_felix_where');
+    assert.equal(game.chargeLockText(), 'Before you can name anyone, you must see 1 more room, and question Vera Vale and Iris Bell.');
+    assert.equal(game.openCharge(), false);
+    assert.equal(game.state.ferryCalled, false, 'the last vote is not called by asking too early');
+    game.enterRoom('gallery');
+    game.showEvidence('body', 'vera');
+    assert.deepEqual(game.chargeGate.guests, ['vera', 'iris'], 'showing evidence is not a question');
+    game.ask('q_vera_where');
+    game.ask('q_iris_saw');
+    assert.equal(game.chargeLockText(), null);
+    assert.ok(game.hasEnoughToCharge);
+  });
+  test('Once a charge has been made you can always make the second', () => {
+    const { game } = newTable(1);
+    investigate(game);
+    charge(game, { answers: WRONG });
+    game.state.asked.clear();
+    assert.ok(game.hasEnoughToCharge);
+  });
+  test('A failed first charge says in words how well it holds, but not which part or how many', () => {
     const { game } = ready(2);
     charge(game, { answers: { who: 'vera' } });
-    assert.match(game.verdict(), /^2 of your 3 answers hold\. 2 of your 3 proofs hold\./);
-    assert.ok(!/Vera|Felix|Iris/.test(game.verdict()));
+    assert.ok(game.verdict().startsWith(TEXT.verdictMost));
+    assert.ok(!/Vera|Felix|Iris|\d/.test(game.verdict()));
   });
   test('The person you accused will not answer again, but their old answers stay in the notebook', () => {
     const { game } = ready(1);
@@ -225,12 +254,14 @@ describe('Turns are shared out fairly', () => {
 });
 
 describe('Puzzles accept the right answer and nothing else', () => {
+  const accounts = ['q_felix_where', 'q_iris_saw']; // both must have spoken before the pollen means anything
   const unlock = { box: [], piano: ['piano_keys'], plates: ['hall_clock', 'programme'], cough_time: [] };
   const wrong = { box: [[6, 4, 7], [8, 4, 6]], piano: [['E', 'G', 'D', 'C'], ['E']], plates: ['plate_7', 'plate_1'], cough_time: ['9:21', '9:19'] };
   const names = { box: 'The red box', piano: 'The piano', plates: 'The camera plates', cough_time: 'The cough' };
   for (const p of story.puzzles) test(`${names[p.id]}: wrong answers fail for free, the right one gives its clue`, () => {
     const { game } = newTable(1);
     settle(game);
+    if (p.id === 'piano') for (const q of accounts) game.ask(q);
     for (const id of unlock[p.id]) game.inspect(id);
     if (p.id === 'cough_time') game.ask('q_vera_heard');
     for (const answer of wrong[p.id]) assert.equal(game.attempt(p.id, answer).ok, false);
@@ -248,6 +279,10 @@ describe('Puzzles accept the right answer and nothing else', () => {
   test('The piano shows its keys first, and only then asks for the tune', () => {
     const { game } = newTable(1);
     settle(game);
+    for (const q of accounts) {
+      assert.equal(game.canInspect('piano_keys'), false, 'nothing to see before Felix and Iris have both spoken');
+      game.ask(q);
+    }
     assert.equal(game.inspect('piano_drawer').clue.id, 'piano_keys');
     assert.equal(game.inspect('piano_drawer').puzzle.id, 'piano');
     assert.equal(game.inspect('piano_keys').puzzle.id, 'piano');
@@ -307,6 +342,20 @@ describe('Closing the page never loses the case', () => {
       game.newCase([{ id: 'ash' }]);
       assert.equal(game.saveStatus, 'ok');
     }
+  });
+  test('A case saved by the earlier version of this game can be continued and finished', () => {
+    const game = open(memory({ [SAVE_KEY]: readFileSync(new URL('old-save.json', import.meta.url), 'utf8') }));
+    assert.equal(game.saveStatus, 'ok');
+    assert.equal(game.found.size, 9);
+    assert.equal(game.privatePages('ash').note, 'From the old version.');
+    assert.match(game.unreadEnvelope('ash').text, /crossed out/, 'an envelope sealed under the old rules can still be read');
+    assert.match(game.chargeLockText(), /see 1 more room, and question/, 'it had nine clues, but now needs more');
+    meetEveryone(game);
+    assert.ok(charge(game, { answers: WRONG, proofs: { who: 'body', why: 'invitation', how: 'cough' } }));
+    settle(game);
+    investigate(game);
+    assert.ok(charge(game));
+    assert.ok(game.ending().pages.length);
   });
   test('A save with nonsense in it is repaired and can still be played to the end', () => {
     const { game, storage } = newTable(2);

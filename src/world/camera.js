@@ -1,37 +1,113 @@
 // Fills any shape of screen with the room, keeps people a readable size, leads the way they walk, and leans in to talk.
 import { WORLD_W, WORLD_H } from './rooms.js';
+import { Covers, covered } from './frame.js';
 
 const INWARD = .16;
+const LEAN = 1.45, LEAN_CALM = 1.15;
+const MARGIN = 14;          // CSS pixels between people and a panel
+const PROMPT = 72;          // CSS pixels the button for a doorway needs, kept free before it appears
+const SHADE = 128;          // room pixels: the deepest soft edge when the view goes past a wall
+const between = (v, a, b) => Math.max(a, Math.min(b, v));
+
+/** Every empty rectangle between boxes on a w x h screen that is at least `least` in size. */
+function* gaps(boxes, w, h, least) {
+  const xs = [...new Set([0, w, ...boxes.flatMap(b => [b[0], b[2]])])].filter(v => v >= 0 && v <= w), ys = [...new Set([0, h, ...boxes.flatMap(b => [b[1], b[3]])])].filter(v => v >= 0 && v <= h);
+  for (const x0 of xs) for (const x1 of xs) if (x1 - x0 >= least[0]) for (const y0 of ys) for (const y1 of ys) if (y1 - y0 >= least[1]) {
+    const gap = [x0, y0, x1, y1]; if (!boxes.some(b => covered(gap, b))) yield gap;
+  }
+}
 
 export class Lens {
-  constructor(scene) { this.cam = scene.cameras.main; this.x = WORLD_W / 2; this.y = WORLD_H / 2; this.lead = { x: 0, y: 0 }; this.push = 1; this.pushNow = 1; this.focus = null; this.tremble = 0; this.calm = false; this.resize(1); }
+  constructor(scene) {
+    this.cam = scene.cameras.main; this.x = WORLD_W / 2; this.y = WORLD_H / 2; this.lead = { x: 0, y: 0 }; this.push = 1; this.pushNow = 1; this.focus = null; this.tremble = 0; this.calm = false;
+    this.glance = null; this.linger = 0;
+    this.exit = null;             // a doorway at the bottom of the room: where people stand before it, and its lower edge
+    this.head = 0; this.foot = PROMPT; // CSS pixels of buttons along the top and bottom, which the view may pass the room's edges to clear
+    this.past = { x: 0, y: 0 };   // how far past the walls the view may stay while it comes back
+    this.edges = [[0, 0, 0], [WORLD_W, 0, 90], [WORLD_W, WORLD_H, 180], [0, WORLD_H, 270]].map(([x, y, angle], i) => scene.add.image(x, y, 'edge').setOrigin(0).setAngle(angle).setDepth(5200).setDisplaySize(i % 2 ? WORLD_H : WORLD_W, SHADE).setVisible(false));
+    this.resize(1);
+  }
 
   /** ratio: canvas pixels per CSS pixel. */
   resize(ratio) {
-    const w = this.cam.scene.scale.width, h = this.cam.scene.scale.height;
-    this.ratio = ratio; this.w = w; this.h = h;
+    const w = this.cam.scene.scale.width, h = this.cam.scene.scale.height, size = Math.sqrt(w * h) / ratio / 1000;
+    this.ratio = ratio; this.w = w; this.h = h; this.head = 0; this.foot = PROMPT;
     this.cover = Math.max(w / WORLD_W, h / WORLD_H);
-    this.base = Math.max(this.cover, ratio * Math.max(.98, Math.min(1.9, Math.sqrt(w * h) / ratio / 850)));
+    this.base = Math.max(this.cover, ratio * between(size, .98, 1.62));
+    if (this.focus?.boxes) this.#begin(this.focus);
   }
   get zoom() { return this.cam.zoom; }
+  /** The part of the room on screen, in room pixels. */
+  get view() { const { zoom } = this, w = this.w / zoom, h = this.h / zoom, x = this.cam.scrollX + this.w / 2 - w / 2, y = this.cam.scrollY + this.h / 2 - h / 2; return { x, y, w, h, unit: this.ratio / zoom }; }
 
-  /** Lean in on a point, or null to go back to following. `low` leaves room under it for a panel. */
-  closeUp(point, strength = 1.45, low = .1) { this.focus = point && { ...point, low }; this.push = point ? (this.calm ? 1.15 : strength) : 1; }
+  /** Lean in on a point, or null to go back to following. `low` leaves room under it. */
+  closeUp(point, strength = LEAN, low = .1) {
+    if (this.aim) this.past = this.#outside();
+    this.aim = null; this.glance = null; this.focus = point && { ...point, low }; this.push = point ? (this.calm ? LEAN_CALM : strength) : 1;
+  }
+  /** Show people beside whatever panel is open. `boxes` are areas of the room, best first; `all` means show it even if a panel must cover some. */
+  frame(boxes, { all = false, strength = LEAN } = {}) { this.glance = null; this.#begin({ boxes, all, strength }); }
+  #begin(focus) { this.focus = focus; this.aim = null; this.covers = new Covers(); this.reframe(); }
+
+  /** Look at something else for a while before coming back to the detective. */
+  lookAt([x, y], seconds) { this.glance = { x, y, left: seconds }; }
+  skipGlance() { this.glance = null; this.linger = 0; }
+
   shake(k) { if (!this.calm) this.tremble = Math.max(this.tremble, k); }
-  snap(target) { this.lead.x = this.lead.y = 0; this.pushNow = this.push; this.update(0, target, true); }
+  snap(target) { this.lead.x = this.lead.y = 0; this.linger = 0; this.past.x = this.past.y = 0; this.pushNow = this.push; this.update(0, target, true); }
+
+  /** Read the open panel again, and move only if it now covers what is being shown. */
+  reframe() {
+    const { focus, ratio } = this; if (!focus?.boxes) return;
+    const boxes = this.covers.read().map(b => b.map(v => v * ratio)); this.panels = boxes;
+    if (this.aim?.clear && !boxes.some(b => covered(this.#onScreen(this.aim.box, this.aim), b))) return;
+    this.aim = null;
+    const most = Math.max(this.cover, this.base * (this.calm ? LEAN_CALM : focus.strength)), m = MARGIN * ratio;
+    for (const box of focus.boxes) {
+      const bw = box[2] - box[0], bh = box[3] - box[1]; let best = -Infinity;
+      for (const gap of gaps(boxes, this.w, this.h, focus.all ? [1, 1] : [bw * this.cover, bh * this.cover])) {
+        const fit = Math.min((gap[2] - gap[0] - 2 * m) / bw, (gap[3] - gap[1] - 2 * m) / bh), zoom = between(fit, this.cover, most);
+        if (fit < this.cover && !focus.all) continue;
+        const home = this.#home(box, zoom), place = (v, a, b, half, size) => between(a + m + half < b - m - half ? between(v, a + m + half, b - m - half) : (a + b) / 2, Math.min(half + m, size / 2), Math.max(size - half - m, size / 2));
+        const x = place(home.x, gap[0], gap[2], bw * zoom / 2, this.w), y = place(home.y, gap[1], gap[3], bh * zoom / 2, this.h);
+        const score = Math.min(fit, most) / most - Math.hypot(x - home.x, y - home.y) / (this.w + this.h);
+        if (score > best) { best = score; this.aim = { box, zoom, clear: fit >= this.cover, x: (box[0] + box[2]) / 2 - (x - this.w / 2) / zoom, y: (box[1] + box[3]) / 2 - (y - this.h / 2) / zoom }; }
+      }
+      if (this.aim) return;
+    }
+    const [box] = focus.boxes, home = this.#home(box, most);
+    this.aim = { box, zoom: most, clear: false, x: home.camX, y: home.camY };
+  }
+  /** Where a part of the room falls on the screen if the view leans in on it and stays inside the walls. */
+  #home(box, zoom) {
+    const x = (box[0] + box[2]) / 2, y = (box[1] + box[3]) / 2, camX = this.#inside(x, this.w / zoom / 2, WORLD_W), camY = this.#inside(y + .06 * this.h / zoom, this.h / zoom / 2, WORLD_H);
+    return { camX, camY, x: (x - camX) * zoom + this.w / 2, y: (y - camY) * zoom + this.h / 2 };
+  }
+  #onScreen(box, { x, y, zoom }) { return [(box[0] - x) * zoom + this.w / 2, (box[1] - y) * zoom + this.h / 2, (box[2] - x) * zoom + this.w / 2, (box[3] - y) * zoom + this.h / 2]; }
+  /** Would a panel cut across this part of the room? */
+  hides(box) { return Boolean(this.aim && !this.focus?.all && this.panels.some(b => covered(this.#onScreen(box, this.aim), b) > .08)); }
+
+  #inside(v, half, size, past = 0, below = 0, above = 0) { const low = Math.min(half, size / 2), high = Math.max(size - half, size / 2); return between(v, low - Math.max(past, above), high + Math.max(past, below)); }
+  #outside() { const hw = this.w / this.zoom / 2, hh = this.h / this.zoom / 2; return { x: Math.abs(this.x - this.#inside(this.x, hw, WORLD_W)), y: Math.abs(this.y - this.#inside(this.y, hh, WORLD_H)) }; }
 
   update(dt, target, snap = false) {
-    const ease = k => snap ? 1 : 1 - Math.exp(-dt * k);
+    const ease = k => snap ? 1 : 1 - Math.exp(-dt * k), { focus: f, aim } = this;
     this.lead.x += (target.vx * .42 - this.lead.x) * ease(1.6); this.lead.y += (target.vy * .36 - this.lead.y) * ease(1.6);
-    this.pushNow += (this.push - this.pushNow) * ease(2.6);
-    const zoom = Math.max(this.cover, this.base * this.pushNow), f = this.focus;
+    this.pushNow += ((aim ? aim.zoom / this.base : this.push) - this.pushNow) * ease(2.6);
+    const zoom = Math.max(this.cover, this.base * this.pushNow), hw = this.w / zoom / 2, hh = this.h / zoom / 2, unit = f ? 0 : this.ratio / zoom, below = this.foot * unit, above = this.head * unit;
+    if (!f && this.glance) { if ((this.glance.left -= dt) < 0) { this.glance = null; this.linger = 1; } }
+    const g = !f && this.glance; this.linger *= Math.exp(-dt * .9);
     // Near a wall the view leans back into the room, where there is something to see.
-    const wantX = f ? f.x : target.x + (WORLD_W / 2 - target.x) * INWARD + (this.calm ? 0 : this.lead.x), wantY = f ? f.y + f.low * this.h / zoom : target.y - 60 + (WORLD_H / 2 - target.y) * INWARD * 1.4 + (this.calm ? 0 : this.lead.y);
-    this.x += (wantX - this.x) * ease(f ? 3 : 4.2); this.y += (wantY - this.y) * ease(f ? 3 : 4.2);
-    const hw = this.w / zoom / 2, hh = this.h / zoom / 2, clamp = (v, half, size) => half * 2 >= size ? size / 2 : Math.max(half, Math.min(size - half, v));
-    this.x = clamp(this.x, hw, WORLD_W); this.y = clamp(this.y, hh, WORLD_H);
+    const want = aim || g || (f ? { x: f.x, y: f.y + f.low * this.h / zoom } : { follow: true, x: target.x + (WORLD_W / 2 - target.x) * INWARD + (this.calm ? 0 : this.lead.x), y: target.y - 60 + (WORLD_H / 2 - target.y) * INWARD * 1.4 + (this.calm ? 0 : this.lead.y) });
+    // Someone standing before a doorway at the bottom sees the doorway, even on a screen too short to show much else.
+    if (want.follow && this.exit) { const near = between((target.y - this.exit.y + 110) / 80, 0, 1), low = Math.min(this.exit.edge + below - hh, target.y - 204 + hh); want.y += Math.max(0, low - want.y) * near * near * (3 - 2 * near); }
+    const pace = ease(f ? 3 : 4.2 * (1 - .7 * this.linger)), wantX = aim ? want.x : this.#inside(want.x, hw, WORLD_W), wantY = aim ? want.y : this.#inside(want.y, hh, WORLD_H, 0, below, above);
+    this.x += (wantX - this.x) * pace; this.y += (wantY - this.y) * pace;
+    if (!aim) { this.past.x *= Math.exp(-dt * 3); this.past.y *= Math.exp(-dt * 3); this.x = this.#inside(this.x, hw, WORLD_W, this.past.x); this.y = this.#inside(this.y, hh, WORLD_H, this.past.y, below, above); }
     this.tremble *= Math.exp(-dt * 3.2); this.time = (this.time || 0) + dt;
     const j = this.tremble * 3.2, sx = Math.sin(this.time * 41) * j, sy = Math.sin(this.time * 53 + 1) * j;
-    this.cam.setZoom(zoom).centerOn(clamp(this.x + sx, hw, WORLD_W), clamp(this.y + sy, hh, WORLD_H));
+    this.cam.setZoom(zoom).centerOn(this.x + sx, this.y + sy);
+    // The painting ends softly where the view goes past it.
+    [hh - this.y, this.x + hw - WORLD_W, this.y + hh - WORLD_H, hw - this.x].forEach((over, i) => { const e = this.edges[i]; e.setVisible(over > 1); if (over > 1) e.scaleY = Math.min(f ? SHADE : 30, over) / e.height; });
   }
 }

@@ -3,7 +3,7 @@ import { h } from './dom.js';
 import { game } from '../case.js';
 
 const ART = { w: 1512, h: 1008 }, SHAPE = 4 / 3;
-/** Centre and width of each view. `prop` is painted on top at the clue's own position. */
+/** Centre and width of each view, in the clue's own room unless `room` says otherwise. `prop` is painted on top. */
 const VIEWS = {
   hall_clock: { x: 1225, y: 170, w: 400 },
   invitation: { x: 262, y: 805, w: 300 },
@@ -11,19 +11,20 @@ const VIEWS = {
   torn_silk: { x: 1096, y: 262, w: 130, prop: ['torn_silk', 1100, 266], under: ['body', 1030, 228] },
   open_window: { x: 1050, y: 95, w: 250 },
   torn_envelope: { x: 712, y: 192, w: 210 },
+  deeds_letter: { x: 1120, y: 830, w: 200 },
   dispatch_box: { x: 865, y: 200, w: 190 },
   gramophone: { x: 1295, y: 165, w: 340 },
-  programme: { x: 1186, y: 205, w: 200 },
-  piano_keys: { x: 370, y: 290, w: 280 },
+  programme: { x: 1184, y: 198, w: 120, prop: ['running_order', 1182, 196] },
+  piano_keys: { x: 330, y: 300, w: 200, prop: ['pollen_keys', 320, 306] },
   piano_drawer: { x: 320, y: 215, w: 420 },
   muddy_tracks: { x: 770, y: 865, w: 300 },
-  wet_shoes: { x: 235, y: 800, w: 330, prop: ['wet_shoes', 250, 880] },
+  wet_shoes: { x: 285, y: 850, w: 210, prop: ['wet_shoes', 304, 878] },
   plate_camera: { x: 1135, y: 195, w: 260 },
   silver_case: { x: 375, y: 205, w: 270 },
   cloakroom_book: { x: 285, y: 748, w: 230 },
   veras_wrap: { x: 1190, y: 830, w: 330, prop: ['veras_wrap', 1190, 850] },
   unpaid_bills: { x: 145, y: 770, w: 200 },
-  cough: { x: 740, y: 290, w: 420 },
+  cough: { x: 1295, y: 120, w: 200, room: 'music' },
 };
 
 let atlas;
@@ -53,7 +54,7 @@ async function addProp(el, view, [name, x, y]) {
 }
 
 export function closeup(clueId, className = '') {
-  const view = { ...VIEWS[clueId] }, room = game.clue(clueId).room, vh = view.w / SHAPE;
+  const view = { ...VIEWS[clueId] }, room = view.room || game.clue(clueId).room, vh = view.w / SHAPE;
   view.x = Math.max(view.w / 2, Math.min(ART.w - view.w / 2, view.x));
   view.y = Math.max(vh / 2, Math.min(ART.h - vh / 2, view.y));
   const el = h('div', { class: `closeup ${className}`, 'aria-hidden': 'true', style: {

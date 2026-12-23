@@ -1,6 +1,7 @@
 // Plays the real page in Chrome by taps, clicks and keys, and writes tests/results.json and pictures in tests/shots/.
 //   node tests/browser.mjs            everything, three parts at a time, plus the case tests from tests/*.test.mjs
 //   node tests/browser.mjs voting     one part, printed as it goes
+//   node tests/browser.mjs again voting charge     plays those parts again and puts them in place of their old results
 // Needs playwright-core (PLAYWRIGHT=/path/to/index.mjs) and Chrome (CHROME=/path).
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
@@ -56,26 +57,39 @@ async function caseTests() {
   return results;
 }
 
-if (process.argv[2]) {
-  await mkdir(SHOTS, { recursive: true });
-  const results = await runPart(process.argv[2]);
-  if (process.send) process.send(results);
-  else for (const r of results) console.log(`${r.status === 'pass' ? 'pass' : 'FAIL'}  ${r.name}${r.detail ? `  (${r.detail})` : ''}`);
-} else {
-  await rm(SHOTS, { recursive: true, force: true });
-  await mkdir(SHOTS, { recursive: true });
-  const queue = Object.keys(parts), found = {};
+const RESULTS = join(HERE, 'results.json');
+
+/** Plays the named parts, three at a time, and resolves with {part: results}. */
+async function runParts(names) {
+  const queue = [...names], found = {};
   const worker = async () => {
     for (let name; (name = queue.shift());) {
       const start = Date.now();
       found[name] = [{ group: parts[name].group, name: 'The whole part ran to the end', status: 'fail', detail: 'The browser stopped', screenshot: null }];
+      for (const old of (await readdir(SHOTS)).filter(f => f.replace(/-\d+\.jpg$/, '') === name)) await rm(join(SHOTS, old));
       await new Promise(done => spawn(process.execPath, [fileURLToPath(import.meta.url), name], { stdio: ['ignore', 'inherit', 'inherit', 'ipc'] }).on('message', r => { found[name] = r; }).on('exit', done));
       console.log(`${name}: ${found[name].filter(r => r.status === 'pass').length} of ${found[name].length} passed in ${Math.round((Date.now() - start) / 1000)} s`);
     }
   };
   await Promise.all(Array.from({ length: AT_ONCE }, worker));
-  const all = [...Object.keys(parts).flatMap(n => found[n]), ...await caseTests(), ...notTested];
-  await writeFile(join(HERE, 'results.json'), `${JSON.stringify(all, null, 1)}\n`);
+  return found;
+}
+
+const [first, ...others] = process.argv.slice(2), again = first === 'again';
+await mkdir(SHOTS, { recursive: true });
+if (first && !again) {
+  const results = await runPart(first);
+  if (process.send) process.send(results);
+  else for (const r of results) console.log(`${r.status === 'pass' ? 'pass' : 'FAIL'}  ${r.name}${r.detail ? `  (${r.detail})` : ''}`);
+} else {
+  const names = again ? others : Object.keys(parts);
+  if (!again) { await rm(SHOTS, { recursive: true, force: true }); await mkdir(SHOTS); }
+  const kept = again ? JSON.parse(await readFile(RESULTS, 'utf8')) : [], found = await runParts(names);
+  const all = [
+    ...Object.keys(parts).flatMap(part => found[part]?.map(r => ({ part, ...r })) || kept.filter(r => r.part === part)),
+    ...await caseTests(), ...notTested,
+  ];
+  await writeFile(RESULTS, `${JSON.stringify(all, null, 1)}\n`);
   const failed = all.filter(r => r.status === 'fail');
   console.log(`${all.filter(r => r.status === 'pass').length} passed, ${failed.length} failed, ${notTested.length} not tested`);
   for (const f of failed) console.log(`FAIL  ${f.group}: ${f.name}  (${f.detail})`);

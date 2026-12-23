@@ -1,6 +1,7 @@
 // Naming the killer: who, why and how, with one proof for each, and a signature that cannot be taken back.
 import { h, button, icon } from './dom.js';
-import { ask, focusFirst } from './panels.js';
+import { ask, openPanel, focusFirst } from './panels.js';
+import { createStage } from './stage.js';
 import { closeup } from './closeup.js';
 import { face } from './portrait.js';
 import { holdButton, arrowsBetween } from './hold.js';
@@ -19,12 +20,23 @@ function currentDraft() {
   return draft;
 }
 
+/** Everyone has been called into the hall. Said once, before the first charge is drawn up. */
+export async function chargeOpening() {
+  const d = currentDraft();
+  if (d.opened || game.lastCharge) return;
+  d.opened = true;
+  const stage = createStage();
+  const panel = openPanel({ label: 'Everyone is called to the hall', kind: 'scene', className: 'event', dismissible: false, build: () => stage.el });
+  await stage.say({ text: accusation.opening });
+  panel.close();
+}
+
 /** Resolves true if a charge was signed. */
 export function chargeScreen() {
   const d = currentDraft();
   audio.play('page');
   return ask({
-    label: 'Name the killer', kind: 'sheet', className: 'charge',
+    label: TEXT.chargeButton, kind: 'sheet', className: 'charge',
     build: panel => {
       const page = h('div', { class: 'charge-page' });
       const steps = STEPS.map(s => h('button', { type: 'button', class: 'step', onclick: () => go(s) }, STEP_NAMES[s]));
@@ -53,21 +65,27 @@ export function chargeScreen() {
           else {
             for (const s of SLOTS) if (d.proofs[s] === id) delete d.proofs[s];
             d.proofs[slot] = id;
+            drawNote();
           }
           for (const o of el.closest('.options').querySelectorAll('.option')) o.setAttribute('aria-pressed', o === el);
           onward.disabled = !complete(slot);
           steps.forEach((b, i) => { if (i < SLOTS.length) b.classList.toggle('done', complete(SLOTS[i])); });
           steps.at(-1).disabled = !SLOTS.every(complete);
         }
+        const note = h('div', { class: 'proof-note', role: 'status' });
+        function drawNote() {
+          const clue = game.clue(d.proofs[slot]);
+          note.replaceChildren(...(clue ? [h('b', {}, clue.title), h('span', {}, clue.shortNote)] : []));
+        }
+        drawNote();
         const usedFor = id => SLOTS.find(s => s !== slot && d.proofs[s] === id);
         return [
-          slot === SLOTS[0] && h('p', { class: 'charge-opening' }, accusation.opening),
           h('h3', {}, part.question),
           arrowsBetween(h('div', { class: `options answers answers-${slot}` }, part.choices.map(c => option('answer', c.id, d.answers[slot] === c.id, slot === 'who' && face(c.id), h('span', {}, c.text))))),
           h('h3', {}, 'What proves it?'),
           arrowsBetween(h('div', { class: 'options proofs' }, [...game.found].reverse().map(id => option('proof', id, d.proofs[slot] === id, closeup(id), h('span', {}, game.clue(id).title, usedFor(id) && h('small', {}, `Proves “${STEP_NAMES[usedFor(id)]}”`)))))),
-          h('div', { class: 'row sticky' }, onward),
-        ].filter(Boolean);
+          h('div', { class: 'row sticky' }, note, onward),
+        ];
       }
 
       function signature() {
@@ -77,7 +95,7 @@ export function chargeScreen() {
         function drawSeal() {
           if (problem()) { place.replaceChildren(h('p', { class: 'notice', role: 'alert' }, problem())); return; }
           place.replaceChildren(...[
-            !game.solo && [h('p', {}, TEXT.chargeSigner), arrowsBetween(h('div', { class: 'people' }, game.ids.map(id => h('button', { type: 'button', class: 'person', 'aria-pressed': d.signer === id, onclick: () => { d.signer = id; audio.play('click'); drawSeal(); place.querySelector('.hold')?.focus(); } }, face(id), h('span', {}, game.nameOf(id))))))],
+            game.solo ? h('p', {}, TEXT.chargeSignerSolo) : [h('p', {}, TEXT.chargeSigner), arrowsBetween(h('div', { class: 'people' }, game.ids.map(id => h('button', { type: 'button', class: 'person', 'aria-pressed': d.signer === id, onclick: () => { d.signer = id; audio.play('click'); drawSeal(); place.querySelector('.hold')?.focus(); } }, face(id), h('span', {}, game.nameOf(id))))))],
             d.signer && holdButton({ label: fill(TEXT.chargeSeal, { name: game.nameOf(d.signer) }), className: 'sign', onSeal: sign }),
           ].flat().filter(Boolean));
         }
@@ -94,7 +112,7 @@ export function chargeScreen() {
 
       go(SLOTS.find(s => !complete(s)) || 'sign');
       return [
-        h('header', {}, h('h2', {}, 'Name the killer'), h('p', { class: 'fine' }, game.chargesLeft > 1 ? TEXT.chargeHead : 'You have one charge left.')),
+        h('header', {}, h('h2', {}, TEXT.chargeButton), h('p', { class: 'fine' }, game.chargesLeft > 1 ? TEXT.chargeHead : 'You have one charge left.')),
         h('div', { class: 'steps', role: 'group', 'aria-label': 'Parts of the charge' }, steps), page,
       ];
     },

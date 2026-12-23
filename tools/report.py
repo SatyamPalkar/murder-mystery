@@ -2,7 +2,7 @@
 import base64, html, json, pathlib, collections
 root = pathlib.Path(__file__).resolve().parent.parent
 results = json.loads((root / 'tests/results.json').read_text())
-SPOILERS = {'Questioning the guests', 'The four puzzles', 'Naming the killer', 'Endings and the reveal', 'Staged moments in the house', 'The case can be solved from a new game', 'Every ending can be reached', 'The story fits together', 'Charges are judged fairly', 'Naming the wrong person has a price', 'Puzzles accept the right answer and nothing else'}
+SPOILERS = {'Whole tables, from the last vote to the ending', 'Questioning the guests', 'The four puzzles', 'Naming the killer', 'Endings and the reveal', 'Staged moments in the house', 'The case can be solved from a new game', 'Every ending can be reached', 'The story fits together', 'Charges are judged fairly', 'Naming the wrong person has a price', 'Puzzles accept the right answer and nothing else'}
 LABEL = {'pass': 'Passed', 'fail': 'Failed', 'not_tested': 'Not tested yet'}
 count = collections.Counter(r['status'] for r in results)
 groups = collections.OrderedDict()

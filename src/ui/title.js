@@ -7,7 +7,7 @@ import { rain } from './rain.js';
 import { settingsScreen, CREDIT } from './settings.js';
 import { game } from '../case.js';
 import { title, detectives } from '../data/story.js';
-import { TEXT, NUMBERS } from '../data/rules.js';
+import { TEXT } from '../data/rules.js';
 import { audio } from '../audio.js';
 
 /** Resolves once there is a case to play. */
@@ -111,7 +111,7 @@ export function helpScreen() {
         item('book', 'Keep a case book', 'Evidence and statements are written down for you. Press N to read them, and M for the map.'),
         item('hint', 'Ask for help', 'Press H for a hint. The first two about each clue are free. The third weakens your case, and says so first.'),
         item('seal', 'The Black Ledger', 'Three times tonight a collector will offer each of you a private deal. Every deal weakens the case, and nobody’s vote is read out until the end.'),
-        item('lock', 'Name the killer', `With ${NUMBERS.chargeAtClues} clues you may make a charge: who, why and how, with a proof for each. ${TEXT.chargeHead}`)),
+        item('lock', 'Name the killer', `${TEXT.chargeHelp} ${TEXT.chargeHead}`)),
       h('p', { class: 'fine' }, 'With two or more players, three discoveries end a turn. The case saves itself as you play.'),
     ],
   });

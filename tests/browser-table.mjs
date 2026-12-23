@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { SAVE_KEY } from '../src/case.js';
 
 const PICTURE_WIDTH = 960;
-export const SIZES = { desktop: { width: 1440, height: 900 }, phone: { width: 390, height: 844 }, small: { width: 360, height: 640 }, sideways: { width: 844, height: 390 } };
+export const SIZES = { desktop: { width: 1440, height: 900 }, tablet: { width: 1024, height: 768 }, phone: { width: 390, height: 844 }, small: { width: 360, height: 640 }, sideways: { width: 844, height: 390 } };
 
 export class Table {
   constructor(options) { Object.assign(this, options, { count: 0, problems: [] }); }
@@ -25,7 +25,7 @@ export class Table {
     this.page.setDefaultTimeout(8000);
     this.page.on('pageerror', e => this.problems.push(e.message));
     this.page.on('console', m => { if (m.type() === 'error') this.problems.push(m.text()); });
-    this.page.on('request', r => { if (!r.url().startsWith(this.url) && !/^(data|blob):/.test(r.url())) this.problems.push(`Asked for ${r.url()}`); });
+    this.page.on('request', r => { if (/\/figures\//.test(r.url())) this.problems.push(`Loaded the portrait painter: ${r.url()}`); if (!r.url().startsWith(this.url) && !/^(data|blob):/.test(r.url())) this.problems.push(`Asked for ${r.url()}`); });
     await this.page.goto(this.url + path);
     this.view = path === '/' ? this.page : this.page.frames()[1];
     await this.loaded();
@@ -36,7 +36,7 @@ export class Table {
   /** Runs one named check, takes a picture, and carries on whatever happens. */
   async check(name, play, { shot = true } = {}) {
     let status = 'pass', detail = '';
-    try { await play(); } catch (error) { status = 'fail'; detail = error.message.split('\n')[0].slice(0, 200); }
+    try { await play(); } catch (error) { status = 'fail'; detail = error.message.replace(/\s*\n\s*/g, ' ').slice(0, 240); }
     this.results.push({ group: this.group, name, status, detail, screenshot: shot ? await this.picture() : null });
   }
   async picture() {
@@ -102,11 +102,24 @@ export class Table {
       if (this.size === 'desktop') await this.page.mouse.click(spot.x, spot.y); else await this.page.touchscreen.tap(spot.x, spot.y);
       try { await until(spot.there ? 10000 : 1500); return; } catch { await this.walking().catch(() => {}); }
     }
+    if (await until(5000).then(() => true, () => false)) return;
     throw new Error(`Tapping ${id} did nothing ${blocked}`);
   }
   examine(id) { return this.tap('clue', id, ms => this.top.locator('.clue-words, .puzzle-prompt').first().waitFor({ timeout: ms })); }
   talkTo(id) { return this.tap('guest', id, ms => this.view.locator('.talk').waitFor({ timeout: ms })); }
   goThrough(id) { return this.tap('door', id, ms => this.view.waitForFunction(i => __game.world.scene.roomId === i && !__game.world.scene.busy, id, { timeout: ms })); }
+
+  /** What a finger lands on in the middle of a door's name, once the detective stands by it: 'the way through' (the door, or its own “Go to” button), or whatever is in the way. */
+  async underDoor(id) {
+    await this.view.evaluate(i => { const s = __game.world.scene, [x, y] = s.room.doors[i].arrive; Object.assign(s.player, { x, y }); }, id);
+    await this.page.waitForTimeout(2500); // the camera follows
+    return this.view.evaluate(i => {
+      const s = __game.world.scene, view = s.cameras.main.worldView, [x0, y0, x1, y1] = s.room.doors[i].zone;
+      const x = (Math.max(x0, view.x) + Math.min(x1, view.right)) / 2, y = (Math.max(y0, view.y) + Math.min(y1, view.bottom)) / 2, k = s.cameras.main.zoom / s.lens.ratio;
+      const hit = document.elementFromPoint((x - view.x) * k, (y - view.y) * k);
+      return hit?.closest('#game') || (hit?.closest('.prompt') && s.near?.id === i) ? 'the way through' : hit?.className || 'nothing: it is off the screen';
+    }, id);
+  }
 
   /** Everything on the current screen that would be hard to read, hard to press, or off the edge. */
   layoutFaults() {

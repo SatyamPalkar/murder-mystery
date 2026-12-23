@@ -2,7 +2,9 @@
 // in play.mjs, so each part stays short.
 import assert from 'node:assert/strict';
 import { SAVE_KEY } from '../src/case.js';
-import { newTable, investigate, settle, charge } from './play.mjs';
+import { readFileSync } from 'node:fs';
+import { newTable, investigate, meetEveryone, settle, charge } from './play.mjs';
+import * as story from '../src/data/story.js';
 import { TEXT } from '../src/data/rules.js';
 import { SIZES } from './browser-table.mjs';
 
@@ -11,7 +13,7 @@ function saved(players, options = {}, then) {
   const { game, storage } = newTable(players);
   settle(game);
   if (options.stopAt !== 0) investigate(game, options);
-  if (options.room) game.enterRoom(options.room);
+  if (options.room) { game.enterRoom(options.room); settle(game, options.vote); }
   then?.(game);
   return storage.data[SAVE_KEY];
 }
@@ -23,7 +25,7 @@ async function throughOpening(t, players) {
     await t.sees(/private letter/);
     await t.press('Fold them away');
   }
-  if (players > 1) await t.press(/^I am /);
+  if (players > 1) await t.press(TEXT.sharedButton);
   await t.press(players > 1 ? /takes the lantern/ : 'Begin');
   await t.walking();
 }
@@ -31,6 +33,35 @@ const start = (room, then) => ({ save: saved(1, { stopAt: 0, room }, then) });
 const carryOn = async t => { await t.press('Continue'); await t.walking(); };
 const closeCard = t => t.press('Close');
 const top = t => t.view.evaluate(() => [...document.querySelectorAll('.layer:not(.leaving) > .panel')].at(-1)?.getAttribute('aria-label') || '');
+
+/** Answers whatever the table is asked, sealing each ballot with `choice`, until the panel called `goal` is on top. */
+async function carryOnTo(t, goal, choice) {
+  for (let i = 0, label; i < 120 && (label = await top(t)) !== goal; i++) {
+    const panel = t.view.locator('.layer:not(.leaving) > .panel').and(t.view.getByLabel(label, { exact: true }));
+    const ballot = t.view.locator('.layer:not(.leaving) .ballot');
+    if (await ballot.count()) await t.hold(ballot.getByRole('button', { name: choice }));
+    else if (label) await panel.getByRole('button', { name: /^(I am|Go on|Close|Continue)/ }).first().click({ timeout: 1000 }).catch(() => {});
+    await t.page.waitForTimeout(150);
+  }
+  assert.equal(await top(t), goal);
+}
+/** Goes back to the charge once the last vote is over. Everyone is called into the hall first, which takes a moment. */
+const chargeAgain = async t => { await t.press(TEXT.chargeButton); await carryOnTo(t, TEXT.chargeButton); };
+/** Presses the button and agrees to the vote. */
+const callLastVote = async t => { await t.press(TEXT.chargeButton); await t.press(TEXT.lastVoteYes); };
+const pick = async (t, answer, proof, next) => { await t.top.locator('.answers button', { hasText: answer }).click(); await t.top.locator('.proofs button', { hasText: proof }).click(); await t.press(next); };
+/** Fills in all three parts. */
+async function drawUp(t, who, why, how) {
+  await pick(t, who, 'The valet’s book', 'Next'); await pick(t, why, 'An empty envelope', 'Next'); await pick(t, how, 'The gramophone', 'Read the charge');
+}
+const RIGHT = ['Felix Grey', 'relief money', 'was a record'], sign = t => t.hold(t.view.locator('.hold'));
+/** Taps through the ending as far as the page called `goal`. */
+async function readOnTo(t, goal) {
+  for (let i = 0; i < 40 && await top(t) !== goal; i++) { await t.press('Continue'); await t.page.waitForTimeout(250); }
+  assert.equal(await top(t), goal);
+}
+/** Nine clues in the book and everything else a charge needs, with every staged moment over. */
+const ready = (players, room) => saved(players, { stopAt: 9 }, g => { meetEveryone(g); for (const e of g.story.events) g.finishEvent(e.id); settle(g); g.enterRoom(room); });
 
 export const parts = {
   'start-computer': { group: 'Starting a case on a computer', async play(t) {
@@ -64,10 +95,10 @@ export const parts = {
       await t.press('I am Ash');
       await t.sees('What you saw at dinner');
     });
-    await t.check('The rules of the Black Ledger are shown before play begins', async () => {
+    await t.check('The rules of the Black Ledger are for everyone, so nobody is asked to look away', async () => {
       await t.press('Fold them away'); await t.press('I am Marlowe'); await t.sees('A chandler’s invoice');
-      await t.press('Fold them away'); await t.press('I am Ash');
-      await t.sees(/You each owe the collector 6 marks/);
+      await t.press('Fold them away'); await t.sees('Pass the screen to Ash, who holds the lantern. Everyone may look.'); await t.press(TEXT.sharedButton);
+      await t.sees(TEXT.rule.slice(0, 60), { exact: false });
     });
     await t.check('The entrance hall appears and the detective walks with the arrow keys', async () => {
       await t.press(/takes the lantern/); await t.walking();
@@ -87,7 +118,7 @@ export const parts = {
     await t.check('M opens the map, and H a hint', async () => {
       await t.key('Escape'); await t.walking(); await t.key('m'); await t.sees('You are here');
       await t.key('Escape'); await t.walking(); await t.key('h'); await t.sees('A second pair of eyes');
-      await t.press('A nudge'); await t.sees(/There is more to find in/);
+      await t.press('A nudge'); await t.sees('Start with the dead man himself.');
     });
     await t.check('Tab never leaves an open window, and Escape opens the menu while walking', async () => {
       for (let i = 0; i < 6; i++) { await t.key('Tab'); assert.ok(await t.view.evaluate(() => Boolean(document.activeElement.closest('.panel')))); }
@@ -153,6 +184,19 @@ export const parts = {
       await t.open('desktop', { save: saved(1, { stopAt: 0, room: 'music' }) }); await carryOn(t); await t.talkTo('felix');
       await t.press('Where were you when the shot was fired?'); await t.sees(/He smiles with great ease/);
     });
+    await t.check('While his gestures are described, his face stays solid and is hardly dimmed', async () => {
+      await t.page.waitForTimeout(900); // any change of light is over
+      const { narrating, solid, light } = await t.view.evaluate(() => {
+        const chain = []; for (let e = document.querySelector('.portrait-mood:last-child img'); e.id !== 'ui'; e = e.parentElement) chain.push(getComputedStyle(e));
+        const light = chain.map(c => Number(/brightness\(([\d.]+)\)/.exec(c.filter)?.[1] ?? 1)).reduce((a, b) => a * b);
+        return { narrating: Boolean(document.querySelector('.stage-cast.narrating')), solid: chain.every(c => c.opacity === '1'), light };
+      });
+      assert.ok(narrating, 'a gesture should be on screen'); assert.ok(solid, 'see-through'); assert.ok(light >= 0.85 && light <= 1, `brightness ${light}`);
+    });
+    await t.check('The solicitor’s letter lies among the books in the study, and Vera can then be asked about it', async () => {
+      await t.open('phone', { save: saved(1, { stopAt: 0, room: 'study' }) }); await carryOn(t); await t.examine('deeds_letter'); await t.sees('The solicitor’s letter');
+      assert.ok(await t.game(g => g.questionsFor('vera').some(q => q.id === 'q_vera_deeds')));
+    });
     await t.check('Iris can be questioned in the cloakroom, on a phone', async () => {
       await t.open('phone', { save: saved(1, { stopAt: 0, room: 'cloakroom' }) }); await carryOn(t); await t.talkTo('iris');
       await t.button('What did you see during the recital?').waitFor(); assert.deepEqual(await t.layoutFaults(), []);
@@ -169,7 +213,13 @@ export const parts = {
       for (let i = 0; i < 2; i++) await t.press('Turn the bell wheel down');
       await t.press('Try the lid'); await t.press('Look closer'); await t.sees('The relief accounts');
     });
-    await t.open('phone', start('music')); await carryOn(t);
+    await t.open('desktop', start('music')); await carryOn(t);
+    await t.check('The piano has nothing to show until Felix and Iris have both been asked about the recital', async () => {
+      assert.equal(await t.game(g => g.canInspect('piano_keys')), false);
+      await t.game(g => { g.ask('q_felix_where'); }); assert.equal(await t.game(g => g.canInspect('piano_keys')), false);
+      await t.game(g => { g.ask('q_iris_saw'); }); assert.ok(await t.game(g => g.canInspect('piano_keys')));
+    });
+    await t.open('phone', start('music', g => ['q_felix_where', 'q_iris_saw'].forEach(q => g.ask(q)))); await carryOn(t);
     await t.check('The piano shows the pollen on its keys first', async () => { await t.examine('piano_keys'); await t.sees('Pollen on the keys'); });
     await t.check('After that the piano can be played', async () => { await closeCard(t); await t.examine('piano_drawer'); for (const k of ['C', 'D', 'E', 'F']) await t.press(`Play ${k}`); await t.sees('The notes hang in the air and nothing answers.'); });
     await t.check('The four marked notes open a hidden drawer', async () => { await t.page.waitForTimeout(900); for (const k of ['E', 'G', 'C', 'D']) await t.press(`Play ${k}`); await t.press('Look closer'); await t.sees('The letter in the piano'); });
@@ -192,7 +242,7 @@ export const parts = {
     const votes = () => t.game(g => JSON.stringify(g.state.votes.receipt));
     await t.check('The third clue makes the Black Ledger fall open', async () => { await t.examine('body'); await closeCard(t); await t.sees(TEXT.interrupt); }, { shot: true });
     await t.check('Each vote starts with a black “pass the screen” page', async () => { await t.sees(/Pass the screen to Ash/); assert.equal(await t.view.locator('.ballot').count(), 0); });
-    await t.check('The ballot tells you exactly what each choice does', async () => { await t.press('I am Ash'); await t.sees('You lose 2 marks, whatever the others do.', { exact: false }); assert.deepEqual(await t.layoutFaults(), []); });
+    await t.check('The ballot tells you exactly what each choice does', async () => { await t.press('I am Ash'); await t.sees('Your debt falls by 2, whatever the others do. The case against the killer weakens.'); assert.deepEqual(await t.layoutFaults(), []); });
     await t.check('Leaving the page hides the ballot behind the pass screen again', async () => {
       await t.view.evaluate(() => { Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); Object.defineProperty(document, 'hidden', { value: false, configurable: true }); });
       await t.sees(/Pass the screen to Ash/); assert.equal(await t.view.locator('.ballot').count(), 0);
@@ -220,7 +270,7 @@ export const parts = {
     });
     await t.check('Private notes can be written and are kept', async () => {
       await t.view.getByLabel('Your private notes').fill('We was awake, as said.');
-      await t.press('Close the pages'); await t.sees(/Pass the screen to Reed/); await t.press('I am Reed'); await t.walking();
+      await t.press('Close the pages'); await t.sees('Pass the screen to Reed, who holds the lantern. Everyone may look.'); await t.press(TEXT.sharedButton); await t.walking();
       assert.equal(await t.game(g => g.privatePages('ash').note), 'We was awake, as said.');
     });
     await t.check('“Pass the lantern” ends a turn early', async () => { await t.press('Pass the lantern'); await t.press('I am Cole'); await t.press('Close'); await t.walking(); assert.equal(await t.game(g => g.active), 'third'); });
@@ -230,32 +280,142 @@ export const parts = {
     });
   } },
 
+  gate: { group: 'Naming the killer', async play(t) {
+    const nearly = () => saved(1, { stopAt: 9 }, g => {
+      meetEveryone(g); for (const e of g.story.events) g.finishEvent(e.id);
+      for (const q of g.guest('iris').questions) g.state.asked.delete(q.id);
+      g.enterRoom(g.guestRoom('iris'));
+    });
+    await t.open('desktop', { save: saved(1, { stopAt: 5, room: 'hall' }) }); await carryOn(t);
+    await t.check('Too early, you cannot name anyone, and the case book lists what is missing', async () => {
+      assert.equal(await t.button(TEXT.chargeButton).count(), 0, 'no button in the manor yet');
+      await t.key('n'); await t.sees(/Before you can name anyone, you must find 4 more clues/); assert.ok(await t.button(TEXT.chargeButton).isDisabled());
+    });
+    await t.open('phone', { save: nearly() }); await carryOn(t);
+    await t.check('Nine clues are not enough while a guest has not been questioned', async () => {
+      assert.ok(await t.game(g => g.found.size >= 9)); assert.equal(await t.button(TEXT.chargeButton).count(), 0);
+      await t.press(/^Case book/); await t.sees('Before you can name anyone, you must question Iris Bell.'); await t.press('Close');
+    });
+    await t.check('Questioning the last guest turns the tide, and only then does the button appear', async () => {
+      await t.talkTo('iris'); await t.press('What did you see during the recital?');
+      for (let i = 0; i < 20 && !await t.button('Leave').isVisible(); i++) { await t.view.locator('.stage-box').click(); await t.page.waitForTimeout(120); }
+      await t.press('Leave'); await t.walking(); await t.button(TEXT.chargeButton).waitFor();
+      await t.view.locator('.caption', { hasText: TEXT.chargeReady }).waitFor({ timeout: 9000 }); assert.deepEqual(await t.layoutFaults(), []);
+    });
+    const called = () => t.game(g => [g.state.ferryCalled, Object.keys(g.state.votes.ferry).length]);
+    await t.check('Before the last vote you are asked once, and “Not yet” changes nothing', async () => {
+      await t.press(TEXT.chargeButton); await t.sees(TEXT.lastVoteHead);
+      assert.equal(await t.view.evaluate(() => document.activeElement.textContent), TEXT.lastVoteNo, 'the safe answer has the focus');
+      await t.press(TEXT.lastVoteNo); await t.walking(); assert.deepEqual(await called(), [false, 0]);
+    });
+    await t.check('Escape means “Not yet” too, and the case book asks the same question', async () => {
+      await t.press(/^Case book/); await t.top.getByRole('button', { name: TEXT.chargeButton }).tap(); await t.sees(TEXT.lastVoteSolo);
+      await t.key('Escape'); await t.walking(); assert.deepEqual(await called(), [false, 0]);
+    });
+    await t.check('“Call the vote” calls it', async () => { await callLastVote(t); await carryOnTo(t, 'The last ferry'); await t.sees('One boat will cross before the tide turns.'); assert.deepEqual(await called(), [true, 0]); });
+  } },
+
+  doors: { group: 'Doors stay clear of the buttons', async play(t) {
+    const doors = [['study', 'hall'], ['gallery', 'hall'], ['hall', 'cloakroom'], ['music', 'garden'], ['hall', 'gallery'], ['cloakroom', 'hall']];
+    const sizes = { phone: 'a phone', tablet: 'a tablet', desktop: 'a computer' }, name = id => story.rooms.find(r => r.id === id).name.toLowerCase();
+    for (const size of Object.keys(sizes)) for (const players of size === 'phone' ? [1, 4] : [4]) {
+      const table = `${players === 1 ? 'one player' : 'four players'} on ${sizes[size]}`, blocked = [];
+      await t.open(size, { save: ready(players, 'hall') }); await carryOn(t);
+      await t.check(`With nine clues found, no other button and no name covers a door, for ${table}`, async () => {
+        await t.button(TEXT.chargeButton).waitFor();
+        for (const [room, to] of doors) {
+          if (await t.game(g => g.room) !== room) { await t.view.evaluate(r => __game.world.goTo(r), room); await t.walking(); }
+          const hit = await t.underDoor(to);
+          if (hit !== 'the way through') blocked.push(`${room} to ${to}: ${hit}`);
+        }
+        assert.deepEqual(blocked, []);
+      });
+    }
+    await t.open('phone', { save: ready(1, 'study') }); await carryOn(t);
+    for (const [room, to] of doors.slice(0, 3)) await t.check(`On a phone with nine clues, tapping the door from the ${name(room)} to the ${name(to)} goes through it`, async () => {
+      if (await t.game(g => g.room) !== room) { await t.view.evaluate(r => __game.world.goTo(r), room); await t.walking(); }
+      await t.goThrough(to);
+      assert.equal(await t.game(g => g.state.ferryCalled), false, 'no vote was started by accident');
+    });
+  } },
+
   charge: { group: 'Naming the killer', async play(t) {
-    const pick = async (answer, proof, next) => { await t.top.locator('.answers button', { hasText: answer }).click(); await t.top.locator('.proofs button', { hasText: proof }).click(); await t.press(next); };
-    const noEvents = { room: 'hall' };
-    await t.open('desktop', { save: saved(1, { stopAt: 5, ...noEvents }) }); await carryOn(t);
-    await t.check('With too few clues you cannot name anyone, and are told how many are missing', async () => { await t.key('n'); await t.sees('You have too little to name anyone. Find 4 more clues.'); assert.ok(await t.button('Name the killer').isDisabled()); });
-    await t.open('desktop', { save: saved(2, noEvents) }); await carryOn(t);
-    await t.check('Going to name the killer calls the last vote first', async () => { await t.press(TEXT.chargeReady); await t.press(/^I am Ash|^I am Reed/); });
+    await t.open('desktop', { save: saved(2, { room: 'hall' }) }); await carryOn(t);
+    await t.check('Everyone hears the question before the last vote is called', async () => { await t.press(TEXT.chargeButton); await t.sees(TEXT.lastVote); await t.press(TEXT.lastVoteYes); await t.sees(TEXT.interrupt); });
+    await t.check('After the vote all the guests and detectives stand together in the hall', async () => {
+      await carryOnTo(t, 'Everyone is called to the hall', /^Wait together/);
+      await t.sees('You ask them all into the hall.');
+      assert.deepEqual(await t.view.evaluate(() => [__game.world.scene.roomId, [...__game.world.scene.actors.keys()].sort().join()]), ['hall', 'ash,felix,iris,reed,vera']);
+    });
     await t.check('Then the charge asks who, why and how, each with a proof', async () => {
-      for (let i = 0; i < 12 && await top(t) !== 'Name the killer'; i++) {
-        if (await t.view.locator('.ballot').count()) await t.hold(t.button(/^Wait together/));
-        else await t.top.getByRole('button', { name: /^(I am|Close|Continue)/ }).first().click({ timeout: 4000 }).catch(() => {});
-        await t.page.waitForTimeout(150);
-      }
-      await t.sees('Who shot Edmund Vale?');
-      assert.equal(await t.view.locator('.proofs button').count(), 19);
+      await t.press('Continue'); await t.sees('Who shot Edmund Vale?');
+      assert.equal(await t.view.locator('.proofs button').count(), story.clues.length);
     });
-    await t.check('A proof can be used only once', async () => { await pick('Vera Vale', 'The valet’s book', 'Next'); await pick('relief money', 'An empty envelope', 'Next'); await t.sees('Proves “Who”'); });
-    await t.check('Someone has to sign, by holding the button', async () => { await pick('was a record', 'The gramophone', 'Read the charge'); assert.equal(await t.view.locator('.hold').count(), 0); await t.press('Reed'); await t.sees(/Hold to sign as Reed/); });
-    await t.check('A wrong charge says how much holds, but not which part', async () => { await t.hold(t.view.locator('.hold')); await t.sees(/2 of your 3 answers hold/); });
-    await t.check('Reloading shows the result again and does not give the charge back', async () => { await t.reload(); await t.press('Continue'); await t.sees(/2 of your 3 answers hold/); assert.equal(await t.game(g => g.chargesLeft), 1); });
+    await t.check('Choosing a proof shows the case book’s note about it', async () => {
+      const book = story.clues.find(c => c.id === 'cloakroom_book');
+      await t.top.locator('.proofs button', { hasText: book.title }).click();
+      assert.equal(await t.view.locator('.proof-note').innerText().then(x => x.includes(book.shortNote)), true);
+    });
+    await t.check('A proof can be used only once', async () => { await pick(t, 'Vera Vale', 'The valet’s book', 'Next'); await pick(t, 'relief money', 'An empty envelope', 'Next'); await t.sees('Proves “Who”'); });
+    await t.check('Someone has to sign, by holding the button', async () => { await pick(t, 'was a record', 'The gramophone', 'Read the charge'); assert.equal(await t.view.locator('.hold').count(), 0); await t.press('Reed'); await t.sees(/Hold to sign as Reed/); });
+    await t.check('A wrong charge says in words how well it holds, but not which part', async () => { await sign(t); await t.sees(TEXT.verdictMost); assert.ok(!/\d/.test(await t.top.innerText())); });
+    await t.check('Reloading shows the result again and does not give the charge back', async () => { await t.reload(); await t.press('Continue'); await t.sees(TEXT.verdictMost); assert.equal(await t.game(g => g.chargesLeft), 1); });
+    await t.check('After a wrong charge you can search on, and are not asked to vote again', async () => {
+      await t.press('Search on'); await t.walking(); await chargeAgain(t); await t.sees('You have one charge left.');
+      await t.key('Escape'); await t.walking();
+    });
     await t.check('The right charge ends the case with a confession', async () => {
-      await t.press('Search on'); await t.walking(); await t.press(TEXT.chargeReady);
-      await pick('Felix Grey', 'The valet’s book', 'Next'); await pick('relief money', 'An empty envelope', 'Next'); await pick('was a record', 'The gramophone', 'Read the charge');
-      await t.press('Ash'); await t.hold(t.view.locator('.hold')); await t.sees('The last nocturne');
+      await chargeAgain(t); await drawUp(t, ...RIGHT); await t.press('Ash'); await sign(t); await t.sees('The last nocturne');
     });
-    await t.check('The ending is played out by the guests', async () => { await t.press('Continue'); await t.sees(/It was me, you know/); });
+    await t.check('The ending is played out by the guests, standing in the hall', async () => {
+      await t.press('Continue'); await t.sees(/It was me, you know/);
+      assert.ok(await t.view.evaluate(() => ['vera', 'felix', 'iris'].every(id => __game.world.scene.actors.has(id))));
+    });
+  } },
+
+  'three-players': { group: 'Whole tables, from the last vote to the ending', async play(t) {
+    await t.open('tablet', { save: ready(3, 'hall') }); await carryOn(t);
+    await t.check('Three players call the last vote, and each seals one in private', async () => {
+      await callLastVote(t); await carryOnTo(t, 'Everyone is called to the hall', /^Wait together/);
+      assert.equal(await t.game(g => Object.keys(g.state.votes.ferry).length), 3);
+    });
+    // Nine clues do not include every proof, so any will do for a charge that is wrong anyway.
+    const guess = async (who, why, how, name) => {
+      for (const [answer, at, next] of [[who, 0, 'Next'], [why, 1, 'Next'], [how, 2, 'Read the charge']]) { await t.top.locator('.answers button', { hasText: answer }).click(); await t.top.locator('.proofs button').nth(at).click(); await t.press(next); }
+      await t.press(name); await sign(t);
+    };
+    const [fame, partner] = [story.accusation.why.choices.find(c => c.id === 'fame').text, story.accusation.how.choices.find(c => c.id === 'partner').text];
+    await t.check('They accuse Vera, and hear that hardly any of it holds', async () => { await t.press('Continue'); await guess('Vera Vale', fame, partner, 'Cole'); await t.sees(TEXT.verdictLittle); });
+    await t.check('They accuse Iris with their last charge, and see the ending for the wrong person', async () => {
+      await t.press('Search on'); await t.walking(); await chargeAgain(t);
+      await t.sees(TEXT.chargeSame); // the old charge is still on the page, and cannot be made twice
+      await t.press('Who'); await t.top.locator('.answers button', { hasText: 'Iris Bell' }).click(); await t.press('Next'); await t.press('Reed'); await sign(t);
+      await t.sees(story.endings.wrong_iris.title); assert.equal(await t.game(g => g.ending().result.ending), 'escape');
+    });
+    await t.check('The debts of all three are read out, and they do not walk free together', async () => { await readOnTo(t, 'The debts'); assert.equal(await t.view.locator('.fate-row').count(), 3); assert.equal(await t.view.locator('.fate-row.together').count(), 0); });
+    await t.check('Their case runs to its last page', async () => { await readOnTo(t, 'What happened'); await t.button('New case').waitFor(); });
+  } },
+
+  'four-players': { group: 'Whole tables, from the last vote to the ending', async play(t) {
+    await t.open('tablet', { save: saved(4, { room: 'hall' }) }); await carryOn(t);
+    await t.check('Four players call the last vote, and each seals one in private', async () => {
+      await callLastVote(t); await carryOnTo(t, 'Everyone is called to the hall', /^Wait together/);
+      assert.equal(await t.game(g => Object.keys(g.state.votes.ferry).length), 4);
+    });
+    await t.check('The right charge brings a confession', async () => { await t.press('Continue'); await drawUp(t, ...RIGHT); await t.press('Wren'); await sign(t); await t.sees(story.endings.confession.title); });
+    await t.check('All four kept faith, so all four walk free', async () => { await readOnTo(t, 'The debts'); await t.view.waitForFunction(() => document.querySelectorAll('.fate-row.together.told').length === 4, null, { timeout: 15000 }); assert.deepEqual(await t.layoutFaults(), []); });
+    await t.check('Their case runs to its last page', async () => { await readOnTo(t, 'What happened'); await t.button('New case').waitFor(); });
+  } },
+
+  escape: { group: 'Endings and the reveal', async play(t) {
+    const failed = { answers: { who: 'vera', why: 'fame', how: 'partner' } };
+    await t.open('phone', { save: saved(1, { room: 'hall' }, g => { charge(g, failed); settle(g); }) }); await carryOn(t);
+    const last = async (...answers) => { await chargeAgain(t); await drawUp(t, ...answers); await t.sees(TEXT.chargeSignerSolo); await sign(t); };
+    const [fame, partner] = [story.accusation.why.choices.find(c => c.id === 'fame').text, story.accusation.how.choices.find(c => c.id === 'partner').text];
+    await t.check('On a phone, a last weak charge against the right person lets him escape', async () => { await last('Felix Grey', fame, partner); await t.sees(story.endings.escape.title); });
+    await t.check('Nobody walks free from an escape by keeping faith alone, and the page says why', async () => { await readOnTo(t, 'What it cost'); await t.sees(/Felix was gone before the tide turned/); });
+    await t.open('desktop', { save: saved(1, { room: 'hall' }, g => { charge(g, { answers: { who: 'iris', why: 'fame', how: 'partner' } }); settle(g); }) }); await carryOn(t);
+    await t.check('A last charge against Vera leads to her ending', async () => { await last('Vera Vale', fame, partner); await t.sees(story.endings.wrong_vera.title); });
   } },
 
   endings: { group: 'Endings and the reveal', async play(t) {
@@ -310,7 +470,7 @@ export const parts = {
   } },
 
   screens: { group: 'Every screen on every size of device', async play(t) {
-    const kinds = { small: 'a small phone', phone: 'a phone', sideways: 'a phone on its side', desktop: 'a computer' };
+    const kinds = { small: 'a small phone', phone: 'a phone', tablet: 'a tablet', sideways: 'a phone on its side', desktop: 'a computer' };
     const save = saved(4, { room: 'hall' });
     for (const size of Object.keys(kinds)) {
       await t.open(size, { save }); await carryOn(t);
@@ -334,7 +494,13 @@ export const parts = {
       await t.open('desktop', { storage: { 'blackmere32-v1': 'my old case' } }); await t.press('New case'); await t.press(/^Reed/); await t.press('Begin alone'); await throughOpening(t, 1);
       assert.equal(await t.view.evaluate(() => localStorage.getItem('blackmere32-v1')), 'my old case');
     }, { shot: false });
-    await t.check('Starting again over a case in progress asks first', async () => { await t.reload(); await t.press('New case'); await t.sees('Start again? The case in progress will be lost.'); await t.press('Keep my case'); await t.button('Continue').waitFor(); });
+    await t.check('A case saved by the earlier version opens where it was, and says what is still needed', async () => {
+      await t.open('phone', { save: readFileSync(new URL('old-save.json', import.meta.url), 'utf8') }); await carryOn(t);
+      assert.equal(await t.game(g => g.found.size), 9);
+      await t.press(/^Case book/); await t.sees(/Before you can name anyone, you must see 1 more room, and question/); await t.press('Close'); await t.walking();
+    });
+    await t.open('desktop', { save: saved(1, { stopAt: 3 }) });
+    await t.check('Starting again over a case in progress asks first', async () => { await t.press('New case'); await t.sees('Start again? The case in progress will be lost.'); await t.press('Keep my case'); await t.button('Continue').waitFor(); });
     await t.check('If the browser refuses to save, the game says so and still plays', async () => { await t.open('desktop', { blockStorage: true }); await t.sees(/keep the page open/); await t.press('New case'); await t.press(/^Ash/); await t.press('Begin alone'); await throughOpening(t, 1); });
   } },
 
@@ -344,10 +510,14 @@ export const parts = {
       await t.open('desktop', { reducedMotion: 'reduce' }); assert.ok(await t.game(g => g.settings.reducedMotion));
       assert.equal(await t.view.locator('.rain:visible').count(), 0);
     });
-    await t.check('If a portrait picture is missing, the face is painted on the spot', async () => {
+    await t.check('If a portrait picture is missing, a plain silhouette stands in at once', async () => {
       await t.open('desktop'); await t.page.route('**/art/portraits/**', r => r.fulfill({ status: 404 }));
       t.expectMissing = true; await t.press('New case');
-      await t.view.waitForFunction(() => [...document.querySelectorAll('.pick .face')].every(f => f.src.startsWith('blob:') && f.naturalWidth), null, { timeout: 30000 });
+      await t.view.waitForFunction(() => { const all = [...document.querySelectorAll('.pick .face')]; return all.length === 4 && all.every(f => f.src.startsWith('data:') && f.naturalWidth); }, null, { timeout: 5000 });
+    });
+    await t.check('A guest can still be questioned without a portrait', async () => {
+      await t.open('desktop', { save: saved(1, { stopAt: 0, room: 'music' }) }); await t.page.route('**/art/portraits/**', r => r.fulfill({ status: 404 }));
+      await carryOn(t); await t.talkTo('felix'); await t.press('Where were you when the shot was fired?'); await t.sees(/He smiles with great ease/);
     });
   } },
 };

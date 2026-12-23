@@ -4,7 +4,7 @@ import { bus } from '../bus.js';
 import { audio } from '../audio.js';
 import { clues, guests, events } from '../data/story.js';
 import { atlas } from '../../art/sprites/atlas.js';
-import { rooms, props } from './rooms.js';
+import { rooms, props, circle } from './rooms.js';
 import { masks } from './masks.js';
 import { load, makeShapes, addBlend } from './assets.js';
 import { Nav } from './nav.js';
@@ -13,12 +13,14 @@ import { Lights } from './light.js';
 import { Weather } from './weather.js';
 import { Lens } from './camera.js';
 import { input } from './input.js';
+import { hudBoxes, hudDepth, covered } from './frame.js';
 
 const DEPTH = { floor: -10, flat: -3, sign: 5300, mark: -2 };
 const REACH = { stand: 74, object: 96, guest: 124, door: 104 };
 const FADE = 280;
 const FORWARD = { front: [0, 1], back: [0, -1], left: [-1, 0], right: [1, 0] };
-const HUD = 82;         // CSS pixels kept free of door names along the top
+const LOOK = 1.7, LOOK_CALM = .8;   // seconds spent on a room's key object on a first visit
+const LOOK_AGAIN = 160; // ms between readings of what the screens cover
 const FOLLOW_GAP = 62;
 const FONT = '"Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif';
 const between = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -34,19 +36,24 @@ export class WorldScene extends window.Phaser.Scene {
     this.weather = new Weather(this, this.lights2, k => this.lens.shake(k), this.glow);
     this.controls = false; this.wanted = false; this.staging = false; this.busy = false; this.near = null; this.actors = new Map(); this.guestIds = new Set(); this.party = [];
     this.scenery = []; this.glints = []; this.signs = []; this.laid = []; this.trail = [];
+    this.gathered = null; // id -> [x, y] while everybody stands in the hall
+    this.hud = []; this.readAt = 0;
     this.input2 = input(this);
     this.cameras.main.setBackgroundColor(0x05060a); this.cameras.main.fadeOut(0);
   }
 
   // ------------------------------------------------------------------------------------------------ rooms
 
-  /** Bring the party into a room by the door that leads back to `from`. */
-  async enter(roomId, from) {
+  /**
+   * Bring the party into a room by the door that leads back to `from`.
+   * `spots` (id -> {x, y, view}) puts people exactly there instead, and does not count as a visit; `gathered` holds them there.
+   */
+  async enter(roomId, from, { spots = null, gathered = null } = {}) {
     this.busy = true; this.setNear(null); this.input2.clear();
-    const cam = this.cameras.main, cast = [...this.party, ...guests.map(g => g.id).filter(id => game.guestRoom(id) === roomId)];
+    const cam = this.cameras.main, cast = [...this.party, ...guests.map(g => g.id).filter(id => gathered || game.guestRoom(id) === roomId)];
     if (this.roomId) { audio.play('door'); await this.fade('Out'); }
     await load(this.textures, [`room:${roomId}`, 'sheet:props', ...cast.map(id => `sheet:${id}`)]);
-    this.#clear();
+    this.#clear(); this.gathered = gathered;
     const room = this.room = rooms[roomId]; this.roomId = roomId;
     this.scenery.push(this.add.image(0, 0, `room:${roomId}`).setOrigin(0).setDepth(DEPTH.floor));
     for (const [name, foot, outlines] of masks[roomId]) {
@@ -55,22 +62,27 @@ export class WorldScene extends window.Phaser.Scene {
     }
     this.nav = new Nav(room, () => this.#standing());
     this.lights2.setRoom(room); this.lights2.list.forEach(l => { l.power = 1; }); this.weather.setRoom(room);
-    for (const [to, door] of Object.entries(room.doors)) this.signs.push({ to, door, text: this.#sign(...door.label) });
+    for (const [to, door] of Object.entries(room.doors)) this.signs.push({ to, door, lift: 0, text: this.#sign(...door.label), arrow: this.add.image(0, 0, 'arrow').setDepth(DEPTH.sign).setAlpha(0) });
 
     const way = room.doors[from] || Object.values(room.doors)[0];
     this.party.forEach((id, i) => {
       // The leader comes in first; the others spread out behind, never in front of anyone.
       const [fx, fy] = FORWARD[way.face], [back, side] = this.party.length > 1 ? [[-34, 0], [20, -1], [26, 1], [64, .25]][i] : [0, 0], lateral = side * 84;
       const spot = this.nav.nearest(way.arrive[0] - fx * back + (fx ? 0 : lateral), way.arrive[1] - fy * back * .7 + (fx ? lateral * .6 : 0));
-      this.actors.set(id, new Actor(this, id, { ...spot, view: way.face }));
+      this.actors.set(id, new Actor(this, id, spots?.[id] || { ...spot, view: way.face }));
     });
+    const exit = Object.values(room.doors).find(d => d.face === 'back');
+    this.lens.exit = exit && { y: exit.arrive[1], edge: exit.zone[3] };
     this.trail = [];
     this.refresh(true);
-    this.lens.closeUp(null); this.lens.snap(this.player);
+    this.lens.closeUp(null);
+    const first = !spots && !game.visited.has(roomId);
+    if (first) this.lens.lookAt(room.key, this.calm ? LOOK_CALM : LOOK);
+    this.lens.snap(this.player);
     audio.room(roomId);
     cam.fadeIn(FADE + 140, 5, 6, 10);
     this.busy = false;
-    bus.emit('room', { id: roomId, first: !game.visited.has(roomId) });
+    if (!spots) bus.emit('room', { id: roomId, first });
     this.#preloadNext();
   }
 
@@ -79,7 +91,7 @@ export class WorldScene extends window.Phaser.Scene {
   }
 
   #clear() {
-    [...this.scenery, ...this.glints.map(g => g.star), ...this.signs.map(s => s.text)].forEach(o => o.destroy());
+    [...this.scenery, ...this.glints.map(g => g.star), ...this.signs.flatMap(s => [s.text, s.arrow])].forEach(o => o.destroy());
     this.actors.forEach(a => a.destroy());
     this.scenery = []; this.glints = []; this.signs = []; this.laid = []; this.actors.clear(); this.guestIds.clear();
   }
@@ -136,7 +148,7 @@ export class WorldScene extends window.Phaser.Scene {
   #offered(id) { return game.canInspect(id) && !(id === 'piano_keys' && game.found.has('piano_keys')); }
 
   async #placeGuest(id, arriving) {
-    const here = game.guestRoom(id) === this.roomId, spot = game.guestSpot(id), roomId = this.roomId; let a = this.actors.get(id);
+    const held = this.gathered?.[id], here = held || game.guestRoom(id) === this.roomId, spot = held || game.guestSpot(id), roomId = this.roomId; let a = this.actors.get(id);
     if (here && !a) {
       await load(this.textures, [`sheet:${id}`]);
       if (this.roomId !== roomId || this.actors.has(id)) return;
@@ -176,7 +188,7 @@ export class WorldScene extends window.Phaser.Scene {
   // ------------------------------------------------------------------------------------------------ reaching things
 
   // While a staged moment plays, a request to hand back control waits until the moment is over.
-  setControls(on) { this.wanted = on; on = on && !this.staging; this.controls = on; if (!on) { this.input2.clear(); this.player?.halt(); this.setNear(null); } }
+  setControls(on) { this.wanted = on; on = on && !this.staging && !this.gathered; this.controls = on; if (!on) { this.input2.clear(); this.player?.halt(); this.setNear(null); } }
 
   setNear(next) {
     const key = n => n && `${n.kind}:${n.id}`;
@@ -185,6 +197,7 @@ export class WorldScene extends window.Phaser.Scene {
   }
 
   #findNear() {
+    if (this.lens.glance) { this.setNear(null); return; } // nothing to offer while the camera is elsewhere
     const p = this.player; let best = null, score = 1;
     const offer = (kind, id, label, s) => { if (s < score) { score = s; best = { kind, id, label }; } };
     for (const [id, c] of Object.entries(this.room.clues)) {
@@ -214,7 +227,7 @@ export class WorldScene extends window.Phaser.Scene {
     const offer = (d, size, target) => { if (d <= Math.max(size, slack) && d < score) { score = d; best = target; } };
     for (const id of this.guestIds) { const a = this.actors.get(id); if (!a.leaving) offer(outside(x, y, [a.x - 26, a.y - 185, a.x + 26, a.y + 6]) * .8, 14, { kind: 'guest', id }); }
     for (const [id, c] of Object.entries(this.room.clues)) if (this.#offered(id)) offer(Math.hypot(x - c.at[0], y - c.at[1]) * (game.found.has(id) ? 1.4 : 1), 46, { kind: 'clue', id });
-    for (const s of this.signs) if (s.open) { const [lx, ly] = s.door.label; offer(8 + Math.min(outside(x, y, s.door.zone), outside(x, y, [lx - 60, ly - 22, lx + 60, ly + 22])), 20, { kind: 'door', id: s.to }); }
+    for (const s of this.signs) if (s.open) { const [lx, ly] = s.door.label; const near = [s.door.zone, [lx - 60, ly - 22, lx + 60, ly + 22], ...(s.text.alpha > .3 ? [s.area] : [])].map(b => outside(x, y, b)); offer(8 + Math.min(...near), 20, { kind: 'door', id: s.to }); }
     return best;
   }
 
@@ -244,15 +257,17 @@ export class WorldScene extends window.Phaser.Scene {
     if (ix || iy) { if (p.path) p.halt(); } else [ix, iy] = p.steer();
     p.update(dt, ix, iy, move);
     if (p.stepped) audio.play('step', { floor: this.#floorAt(p.x, p.y) });
-    this.#followers(dt, move);
+    if (this.gathered) for (const id of this.party.slice(1)) this.actors.get(id).update(dt, ...this.actors.get(id).steer(), drift); else this.#followers(dt, move);
     for (const id of this.guestIds) {
       const a = this.actors.get(id); if (!a) continue;
       a.update(dt, ...a.steer(), drift);
       if (a.stepped) audio.play('step', { floor: this.#floorAt(a.x, a.y), vol: .45 });
-      if (!a.path && !a.leaving) { const d = Math.hypot(a.x - p.x, (a.y - p.y) * 1.3); if (d < 185) a.look(p.x, p.y, false); else if (d > 230) a.face(a.view0); }
+      if (this.gathered) { if (!a.path) a.face(a.view0); } else if (!a.path && !a.leaving) { const d = Math.hypot(a.x - p.x, (a.y - p.y) * 1.3); if (d < 185) a.look(p.x, p.y, false); else if (d > 230) a.face(a.view0); }
     }
     const lanterns = this.party.map((id, i) => { const l = this.actors.get(id).lantern; l.power += ((i ? .34 : .92) * this.lights2.level - l.power) * Math.min(1, dt * 5); l.r = i ? 230 : 400; return l; });
     for (const a of this.actors.values()) a.castShadow(this.lights2.strongest(a.x, a.y, lanterns, a.lantern));
+    if (time > this.readAt) { this.readAt = time + LOOK_AGAIN; this.#readScreens(); }
+    for (const a of this.actors.values()) a.veil += ((this.lens.hides(a.box) ? 0 : 1) - a.veil) * Math.min(1, dt * 6);
     this.lights2.update(time / 1000, lanterns); this.weather.update(dt); this.lens.update(dt, p);
     this.#signs(time / 1000, dt);
     if (!this.controls || this.busy) return;
@@ -285,14 +300,78 @@ export class WorldScene extends window.Phaser.Scene {
       g.star.alpha += (want - g.star.alpha) * Math.min(1, dt * 6);
       g.star.setScale((g.marked ? .85 : .36 + .34 * near) * (.88 + .12 * beat)).setAngle(this.calm ? 0 : Math.sin(t * .7 + g.seed) * 12);
     }
-    const { worldView: v } = this.cameras.main;
+    const v = this.lens.view, W = v.w / v.unit, H = v.h / v.unit;
+    const people = [...this.actors.values()].map(a => a.box.map((q, i) => (q - (i % 2 ? v.y : v.x)) / v.unit)), taken = [...this.hud];
     for (const s of this.signs) {
-      const on = this.near?.kind === 'door' && this.near.id === s.to, half = s.text.displayWidth / 2 + 8 * unit, [x, y] = s.door.label, top = v.y + (v.width / unit < 900 ? HUD : 16) * unit;
-      const hidden = outside(s.text.x, s.text.y, [p.x - 50, p.y - 190, p.x + 50, p.y]) === 0; // never across the player's face
-      s.text.alpha += ((s.open && show && !hidden ? (on ? 1 : .62) : 0) - s.text.alpha) * Math.min(1, dt * 6);
-      // Kept on the screen, and clear of the buttons along the top, while its doorway is in view.
-      const seen = outside(x, y, [v.x, v.y, v.right, v.bottom]) < 70;
-      s.text.setScale(.5 * unit * (on ? 1.12 : 1)).setPosition(seen ? between(x, v.x + half, v.right - half) : x, seen && y < v.y + 200 * unit ? Math.max(y, top) : y);
+      const on = this.near?.kind === 'door' && this.near.id === s.to, size = on ? 1.12 : 1, [x, y] = s.door.label.map((q, i) => (q - (i ? v.y : v.x)) / v.unit);
+      // A doorway out of view has its name at the edge of the screen on that side, with an arrow.
+      const overX = Math.max(-x, x - W), overY = Math.max(-y, y - H), away = Math.max(overX, overY) > 0, dx = away && overX >= overY ? Math.sign(x) : 0, dy = away && !dx ? Math.sign(y) : 0;
+      const half = s.text.width / 4 * size, hw = half + (dx ? 20 : 4), hh = 15 * size + (dy ? 14 : 0), cx = between(x, hw + 8, W - hw - 8), cy = between(y, hh + 8, H - hh - 8);
+      s.lift += (this.#clearOf(dx ? [...taken, ...people] : taken, cx, cy, hw, hh, H) - cy - s.lift) * (s.text.alpha < .05 ? 1 : Math.min(1, dt * 14));
+      if (s.open) taken.push([cx - hw, cy + s.lift - hh, cx + hw, cy + s.lift + hh]);
+      const sy = cy + s.lift, put = (o, px, py) => o.setPosition(v.x + px * v.unit, v.y + py * v.unit);
+      put(s.text, cx - dx * 10, sy - dy * 7).setScale(.5 * v.unit * size);
+      put(s.arrow, cx + dx * (half + 6), sy + dy * 14 * size).setScale(.5 * v.unit).setRotation(Math.atan2(dy, dx));
+      s.area = [v.x + (cx - hw) * v.unit, v.y + (sy - hh) * v.unit, v.x + (cx + hw) * v.unit, v.y + (sy + hh) * v.unit];
+      const hidden = covered(s.area, [p.x - 40, p.y - 190, p.x + 40, p.y]) > .05; // never across the player's face
+      s.text.alpha += ((s.open && show && !hidden ? (on ? 1 : away ? .8 : .62) : 0) - s.text.alpha) * Math.min(1, dt * 6);
+      s.arrow.setAlpha(away ? s.text.alpha : 0);
     }
+  }
+
+  /** The height at which a name of this size misses every one of these boxes. */
+  #clearOf(boxes, x, y, hw, hh, H) {
+    for (let pass = 0; pass < 4; pass++) for (const b of boxes) if (covered([x - hw, y - hh, x + hw, y + hh], b)) y = b[1] + b[3] > H ? b[1] - hh - 6 : b[3] + hh + 6;
+    return y;
+  }
+
+  #readScreens() {
+    if (this.lens.focus) { this.lens.reframe(); return; }
+    if (!this.controls) return;
+    this.hud = hudBoxes();
+    const { head, foot } = hudDepth(); // the deepest seen is kept, so the view does not bob
+    this.lens.head = Math.max(this.lens.head, head); this.lens.foot = Math.max(this.lens.foot, foot);
+  }
+
+  // ------------------------------------------------------------------------------------------------ showing people
+
+  /** Lean in on a guest or a clue, beside whatever panel opens over the room. */
+  closeUp(id) {
+    const a = this.actors.get(id), p = this.player, at = this.room.clues[id]?.at, join = (q, r) => [Math.min(q[0], r[0]), Math.min(q[1], r[1]), Math.max(q[2], r[2]), Math.max(q[3], r[3])];
+    if (a) this.lens.frame([join(a.box, p.box)]);
+    else if (at) this.lens.frame([join([at[0] - 40, at[1] - 30, at[0] + 40, at[1] + 30], p.box), p.box]);
+    else this.lens.closeUp(null);
+  }
+
+  /** Everybody in the hall, guests on one side and detectives on the other. Resolves once they are standing there. */
+  async gather() {
+    if (this.gathered) return;
+    const { heart } = circle, ring = circle.detectives[this.party.length], spots = {}, held = {};
+    this.before = this.room && { roomId: this.roomId, spots: Object.fromEntries(this.party.map(id => { const { x, y, wanted } = this.actors.get(id); return [id, { x, y, view: wanted }]; })) };
+    const { wanted } = this; this.setControls(false); this.wanted = wanted;
+    this.party.forEach((id, i) => { held[id] = { x: ring[i][0], y: ring[i][1] }; });
+    for (const [id, [x, y]] of Object.entries(circle.guests)) held[id] = { x, y };
+    // They are seen coming the last few steps, unless movement is to be kept down.
+    const back = game.settings.reducedMotion ? 0 : 110;
+    for (const [id, h] of Object.entries(held)) {
+      const side = Math.abs(h.x - heart.x) > Math.abs(h.y - heart.y) * 1.1; h.view = side ? (h.x > heart.x ? 'left' : 'right') : 'front';
+      spots[id] = { x: h.x + Math.sign(h.x - heart.x) * back, y: h.y, view: h.x > heart.x ? 'left' : 'right' };
+    }
+    await this.enter('hall', null, { spots, gathered: held });
+    while (Object.keys(held).some(id => !this.actors.has(id))) await new Promise(done => this.events.once('update', done));
+    const everyone = Object.entries(held).map(([id, h]) => ({ a: Object.assign(this.actors.get(id), { x: spots[id].x, y: spots[id].y }), h }));
+    const xs = Object.values(held).map(h => h.x), ys = Object.values(held).map(h => h.y);
+    this.lens.frame([[Math.min(...xs) - 46, Math.min(...ys) - 196, Math.max(...xs) + 46, Math.max(...ys) + 14]], { all: true, strength: 1.3 });
+    this.lens.snap(this.player); if (!this.calm) this.lens.pushNow *= .93;
+    await Promise.all(everyone.map(({ a, h }) => new Promise(done => a.follow([h], () => { a.x = h.x; a.y = h.y; a.view0 = h.view; a.face(h.view); done(); }))));
+    await new Promise(done => this.time.delayedCall(this.calm ? 100 : 500, done));
+  }
+
+  /** Put everybody back where they were before gather(). */
+  async disperse() {
+    if (!this.gathered) return;
+    const { before } = this; this.before = null;
+    if (before) { await this.enter(before.roomId, null, { spots: before.spots }); this.setControls(this.wanted); return; }
+    await this.fade('Out'); this.#clear(); this.gathered = null; this.room = this.roomId = null; this.lens.closeUp(null);
   }
 }

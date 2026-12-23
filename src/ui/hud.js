@@ -12,22 +12,24 @@ export function createHud(actions) {
   const tool = (name, label, key, run) => h('button', { type: 'button', class: `tool tool-${name}`, 'aria-label': `${label} (${key})`, title: `${label} (${key})`, onclick: run }, icon(name), h('span', { class: 'tool-label', 'aria-hidden': 'true' }, label));
   const hint = tool('hint', 'Hint', 'H', actions.hint);
   const prompt = h('button', { type: 'button', class: 'prompt', hidden: true, onclick: actions.interact });
-  const charge = button(TEXT.chargeReady, actions.charge, { class: 'button primary hud-charge', hidden: true });
+  const charge = button(TEXT.chargeButton, actions.charge, { class: 'button primary hud-charge', hidden: true });
   const lantern = h('div', { class: 'hud-lantern' });
+  const passOn = h('button', { type: 'button', class: 'button pass-lantern', onclick: actions.endTurn }, icon('lantern'), 'Pass the lantern');
   const caption = h('p', { class: 'caption', hidden: true });
-  let lastFind = Date.now(), lastCount = 0, captionTimer;
+  let lastFind = Date.now(), lastCount = 0, gateWasOpen = false, captionTimer, waiting = null;
 
   const el = h('div', { class: 'hud', hidden: true },
     h('header', { class: 'hud-top' }, h('div', { class: 'hud-place' }, place, nudge),
-      h('nav', { class: 'tools', 'aria-label': 'Case tools' }, hint, tool('map', 'Map', 'M', actions.map), tool('book', 'Case book', 'N', actions.notebook), tool('menu', 'Menu', 'Esc', actions.menu))),
-    caption, h('footer', { class: 'hud-foot' }, lantern, h('div', { class: 'hud-centre' }, prompt, charge)));
+      h('nav', { class: 'tools', 'aria-label': 'Case tools' }, hint, tool('map', 'Map', 'M', actions.map), tool('book', 'Case book', 'N', actions.notebook), tool('menu', 'Menu', 'Esc', actions.menu), charge)),
+    caption, h('footer', { class: 'hud-foot' }, lantern, h('div', { class: 'hud-centre' }, prompt), passOn));
 
   function drawLantern() {
     const left = game.actionsLeft;
     lantern.replaceChildren(
       h('div', { class: 'holder' }, face(game.active), h('div', {}, h('b', {}, game.nameOf(game.active)),
         !game.solo && h('span', { class: 'pips', role: 'img', 'aria-label': `${left} of ${NUMBERS.actionsPerTurn} discoveries left this turn` }, Array.from({ length: NUMBERS.actionsPerTurn }, (_, i) => h('i', { class: i < left ? 'lit' : '' }))))),
-      ...(game.solo ? [] : [h('button', { type: 'button', class: 'button quiet pass-lantern', onclick: actions.endTurn }, icon('lantern'), 'Pass the lantern')]));
+    );
+    passOn.hidden = game.solo;
   }
 
   function say(text) {
@@ -37,15 +39,21 @@ export function createHud(actions) {
     caption.classList.remove('fresh');
     void caption.offsetWidth; // restarts the fade
     caption.classList.add('fresh');
-    captionTimer = setTimeout(() => { caption.hidden = true; }, CAPTION_MS);
+    captionTimer = setTimeout(() => {
+      caption.hidden = true;
+      if (waiting) { say(waiting); waiting = null; }
+    }, CAPTION_MS);
     announce(text);
   }
+
+  /** Says a line now, or as soon as the one on screen has been read. */
+  function sayNext(text) { if (caption.hidden) say(text); else waiting = text; }
 
   setInterval(() => hint.classList.toggle('glow', !el.hidden && Date.now() - lastFind > NUMBERS.hintOfferMs), 5000);
 
   return {
     el, say,
-    show(on) { el.hidden = !on; lastFind = Date.now(); lastCount = game.found.size; },
+    show(on) { el.hidden = !on; lastFind = Date.now(); lastCount = game.found.size; gateWasOpen = on && game.hasEnoughToCharge; waiting = null; },
     near(thing) {
       prompt.hidden = !thing;
       if (thing) prompt.replaceChildren(h('kbd', { 'aria-hidden': 'true' }, 'E'), h('span', {}, promptText(thing)));
@@ -53,7 +61,6 @@ export function createHud(actions) {
     update() {
       if (!game.ids.length) return;
       if (game.found.size !== lastCount) {
-        if (lastCount < NUMBERS.chargeAtClues && game.hasEnoughToCharge) say(`Far off, the sea turns over on the sand. ${TEXT.chargeReady}`);
         lastCount = game.found.size;
         lastFind = Date.now();
         hint.classList.remove('glow');
@@ -62,6 +69,12 @@ export function createHud(actions) {
       nudge.textContent = objective();
       charge.hidden = !game.hasEnoughToCharge;
       drawLantern();
+    },
+    /** Called when the table is free to walk on: the tide turns the first time a killer can be named. */
+    settled() {
+      if (gateWasOpen || !game.hasEnoughToCharge) return;
+      gateWasOpen = true;
+      sayNext(`Far off, the sea turns over on the sand. ${TEXT.chargeReady}`);
     },
   };
 }
@@ -75,11 +88,11 @@ const promptText = ({ kind, id, label }) => ({
 /** A nudge about what to do next. It depends only on where the party has been and how much it knows, never on what matters. */
 function objective() {
   const unseen = game.story.rooms.filter(r => !game.visited.has(r.id));
-  const strangers = game.story.guests.filter(g => !game.statements(g.id).length);
+  const strangers = game.chargeGate.guests;
   if (!game.visited.has('study')) return 'The shot came from the study. Start there.';
   if (game.found.size < 3) return 'Look closely at the rooms. Something is out of place.';
   if (strangers.length === 3) return 'Three guests remain. Ask them where they were.';
   if (unseen.length) return `You have not yet seen the ${unseen[0].name.toLowerCase()}.`;
-  if (strangers.length) return `You have not yet spoken to ${strangers[0].name}.`;
+  if (strangers.length) return `You have not yet questioned ${game.guest(strangers[0]).name}.`;
   return game.chargeLockText() || 'Search on, or name the killer.';
 }

@@ -87,11 +87,11 @@ function onKey(e) {
   }
 }
 
-/** A question with two answers. Resolves true for the first. */
-export const confirm = ({ title, yes, no }) => ask({
+/** A question with two answers. Resolves true only for the first; the second has the focus, and Escape means the same. */
+export const confirm = ({ title, text, yes, no }) => ask({
   label: title, className: 'confirm',
   build: panel => [
-    h('h2', {}, title),
+    h('h2', {}, title), text && h('p', {}, text),
     h('div', { class: 'row' },
       h('button', { type: 'button', class: 'button', onclick: () => panel.close(true) }, yes),
       h('button', { type: 'button', class: 'button primary', 'data-focus': true, onclick: () => panel.close(false) }, no)),

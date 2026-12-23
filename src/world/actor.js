@@ -25,10 +25,14 @@ export class Actor {
     this.body = scene.add.sprite(x, y, key, `${view}-idle-0`).setOrigin(.5, 182 / 194);
     this.lids = scene.add.sprite(x, y, key, 'blink-0').setOrigin(.5, 182 / 194).setVisible(false);
     this.lantern = { x, y, floorX: x, floorY: y, r: 400, power: 0, seed: Math.random() * 50 };
+    this.veil = 1;      // fades people a panel would cut in half
     this.still = false; // reduced motion
   }
   destroy() { this.scene.tweens.killTweensOf(this); [this.shade, this.pool, this.body, this.lids].forEach(o => o.destroy()); }
   set alpha(a) { this.fade = a; } get alpha() { return this.fade ?? 1; }
+  get shown() { return this.alpha * this.veil; }
+  /** The space this person takes up in the picture. */
+  get box() { const k = HEIGHT * depthScale(this.y); return [this.x - 34 * k, this.y - 172 * k, this.x + 34 * k, this.y + 8 * k]; }
   get moving() { return Math.hypot(this.vx, this.vy) > 14; }
 
   face(view) { this.wanted = view; }
@@ -88,15 +92,15 @@ export class Actor {
     if (blinking) this.lids.setFrame(`blink-${i}`);
     this.lids.setVisible(blinking);
     const s = HEIGHT / SCALE * depthScale(this.y);
-    for (const o of [this.body, this.lids]) o.setPosition(this.x, this.y).setScale(s).setDepth(this.y).setAlpha(this.alpha).setTint(PAINT);
+    for (const o of [this.body, this.lids]) o.setPosition(this.x, this.y).setScale(s).setDepth(this.y).setAlpha(this.shown).setTint(PAINT);
     this.lids.setDepth(this.y + .01);
     const [lx, ly] = LAMP[this.view], k = HEIGHT * depthScale(this.y), l = this.lantern;
     l.x += (this.x + lx * k - l.x) * Math.min(1, dt * 14); l.y = this.y - ly * k * .55; l.floorX = l.x; l.floorY = this.y;
-    this.pool.setPosition(l.x, this.y - 8).setScale(l.r / 190, l.r / 300).setAlpha(.2 * l.power * this.alpha);
+    this.pool.setPosition(l.x, this.y - 8).setScale(l.r / 190, l.r / 300).setAlpha(.2 * l.power * this.shown);
   }
 
   castShadow({ x, y, amount }) {
     const dx = this.x - x, dy = (this.y - y) * .8, d = Math.hypot(dx, dy) || 1;
-    this.shade.setPosition(this.x, this.y - 1).setDepth(-1).setRotation(Math.atan2(dy, dx)).setScale(.5 + Math.min(.6, d / 520), .72 - .3 * Math.abs(dx / d)).setAlpha(this.alpha * Math.min(1, .55 + amount * .9));
+    this.shade.setPosition(this.x, this.y - 1).setDepth(-1).setRotation(Math.atan2(dy, dx)).setScale(.5 + Math.min(.6, d / 520), .72 - .3 * Math.abs(dx / d)).setAlpha(this.shown * Math.min(1, .55 + amount * .9));
   }
 }

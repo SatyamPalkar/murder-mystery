@@ -1,6 +1,7 @@
 // What the screens may ask of the world. The contract is in design/tech.md.
 import { bus } from '../bus.js';
 import { audio } from '../audio.js';
+import { game } from '../case.js';
 import { WorldScene } from './scene.js';
 import { load, onProgress } from './assets.js';
 import { stage } from './stage.js';
@@ -41,17 +42,10 @@ export function boot() {
   return ready;
 }
 
-function pointOf(id) {
-  const a = scene.actors.get(id), p = scene.player;
-  if (a) return { x: (a.x + p.x) / 2, y: Math.min(a.y, p.y) - 105, low: .12 };
-  const at = scene.room.clues[id]?.at || scene.room.doors[id]?.label;
-  return at && { x: at[0], y: at[1], low: .1 };
-}
-
 export const world = {
   /** Put the party in a room, with the camera and controls on the active detective. */
   async start(roomId, detectiveId) {
-    await ready; scene.silenced = false; scene.setParty(detectiveId); scene.setControls(false);
+    await ready; scene.silenced = false; scene.before = null; scene.setParty(detectiveId); scene.setControls(false);
     await scene.enter(roomId, null); scene.setControls(true);
   },
   pause() { scene?.setControls(false); },
@@ -65,7 +59,11 @@ export const world = {
   },
   refresh() { scene?.refresh(); },
   stage(eventId) { return scene ? stage(scene, eventId) : Promise.resolve(); },
-  closeUp(id) { if (scene?.room) scene.lens.closeUp(id ? pointOf(id) : null); },
+  closeUp(id) { if (scene?.room) scene.closeUp(id); },
+  /** Call all the guests and detectives into the hall, facing one another. Resolves when they are in view. Controls stay off until disperse(). */
+  async gather() { await ready; if (!scene.room) scene.setParty(game.active); await scene.gather().catch(scene.recover); },
+  /** Undo gather(): everybody is back where they stood. */
+  async disperse() { await ready; await scene.disperse().catch(scene.recover); },
   interact() { if (scene?.controls) scene.interact(); },
   /** For tests. */
   get scene() { return scene; },

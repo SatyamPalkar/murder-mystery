@@ -2,11 +2,11 @@
 // after, tells anyone how anyone else voted.
 import { h, wait, icon, button } from './dom.js';
 import { ask, openPanel, HIDDEN } from './panels.js';
-import { privately, passTo, openEnvelope, secretPanel } from './privacy.js';
+import { privately, passTo, openEnvelope, returnLantern, secretPanel } from './privacy.js';
 import { holdButton, arrowsBetween } from './hold.js';
 import { game } from '../case.js';
 import { audio } from '../audio.js';
-import { TEXT } from '../data/rules.js';
+import { TEXT, fill } from '../data/rules.js';
 
 /** Runs one vote from wherever it stands until the whole table has sealed. */
 export async function voteScreens(round) {
@@ -17,7 +17,7 @@ export async function voteScreens(round) {
     await privately(id, async () => {
       if (await openEnvelope(id) === HIDDEN) return HIDDEN;
       return ballot(round, id);
-    }, sealed ? `${TEXT.sealed} Pass the screen to ${game.nameOf(id)}. Everyone else, look away.` : undefined);
+    }, sealed ? `${TEXT.sealed} ${fill(TEXT.pass, { name: game.nameOf(id) })}` : undefined);
   }
   await closing();
   if (game.solo) await openEnvelope(game.active);
@@ -55,11 +55,6 @@ const closing = () => ask({
   label: 'The Black Ledger', className: 'ledger-look closing', dismissible: false,
   build: panel => [icon('seal'), h('p', { class: 'lead' }, game.solo ? `${TEXT.sealed} ${TEXT.allSealed}` : TEXT.allSealed), button('Continue', () => panel.close(), { class: 'button primary', 'data-focus': true })],
 });
-
-/** After a vote the screen goes back to whoever holds the lantern, who may find an envelope waiting. */
-export async function returnLantern() {
-  await privately(game.active, async () => await openEnvelope(game.active) ?? 'done');
-}
 
 /** The end of a turn. */
 export async function handOver(message) {

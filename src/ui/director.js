@@ -3,13 +3,14 @@
 import { game } from '../case.js';
 import { world } from '../world/index.js';
 import { audio } from '../audio.js';
-import { openPanel } from './panels.js';
+import { wait } from './dom.js';
+import { openPanel, confirm } from './panels.js';
 import { createStage, playBeats } from './stage.js';
 import { titleScreen, helpScreen } from './title.js';
 import { openingScene, ruleCard } from './opening.js';
-import { lettersScreen, privately, privatePages, whosePages, passTo } from './privacy.js';
-import { voteScreens, returnLantern, handOver } from './ledger.js';
-import { chargeScreen, verdictScreen } from './charge.js';
+import { lettersScreen, privately, privatePages, whosePages, shareWith, returnLantern } from './privacy.js';
+import { voteScreens, handOver } from './ledger.js';
+import { chargeOpening, chargeScreen, verdictScreen } from './charge.js';
 import { endingScreens } from './ending.js';
 import { clueCard, lockedCard } from './clue.js';
 import { puzzleScreen } from './puzzles.js';
@@ -21,6 +22,9 @@ import { settingsScreen } from './settings.js';
 import { TEXT, fill } from '../data/rules.js';
 
 const STAGE_LIMIT_MS = 12000;
+
+/** Waits for something in the manor, but not for ever: the words must come even if the scene cannot play. */
+const inTime = scene => Promise.race([Promise.resolve(scene).catch(() => {}), wait(STAGE_LIMIT_MS)]);
 
 export function createDirector(hud) {
   let busy = false, walking = false;
@@ -35,7 +39,7 @@ export function createDirector(hud) {
       await settle();
     } finally {
       busy = false;
-      if (walking) { sync(); world.resume(); }
+      if (walking) { sync(); hud.settled(); world.resume(); }
     }
   }
 
@@ -86,16 +90,15 @@ export function createDirector(hud) {
   async function letters(id) {
     await privately(id, () => lettersScreen(id));
     game.readLetters(id);
-    if (game.phase === 'rules') await passTo(game.active);
+    if (game.phase === 'rules') await shareWith(game.active);
   }
 
   async function playEvent(id) {
     const event = game.event(id), stage = createStage();
-    const limit = new Promise(resolve => setTimeout(resolve, STAGE_LIMIT_MS));
     const staged = world.stage(id).catch(() => {});
     // A scene that outlasts the words puts the controls back as it found them, switched off, so switch them on again.
     staged.then(() => { if (walking && !busy) world.resume(); });
-    await Promise.race([staged, limit]); // the words must come even if the scene cannot play
+    await inTime(staged);
     const panel = openPanel({ label: event.title, kind: 'scene', className: 'event', dismissible: false, build: () => stage.el });
     await playBeats(stage, event.beats);
     panel.close();
@@ -105,7 +108,11 @@ export function createDirector(hud) {
   async function finale() {
     walking = false;
     hud.show(false);
-    await title({ newCase: await endingScreens() === 'new' });
+    // After a reload they are still coming in while the title of the ending shows; the later pages hide the hall.
+    const gathering = game.endingPage ? null : inTime(world.gather?.());
+    const choice = await endingScreens();
+    await gathering;
+    await title({ newCase: choice === 'new' });
   }
 
   /** The title screen, and whatever is chosen there. `newCase` goes straight to choosing detectives. */
@@ -133,12 +140,21 @@ export function createDirector(hud) {
     world.closeUp(null);
   };
 
+  const callLastVote = () => confirm({ title: TEXT.lastVoteHead, text: game.solo ? TEXT.lastVoteSolo : TEXT.lastVote, yes: TEXT.lastVoteYes, no: TEXT.lastVoteNo });
+
   async function nameKiller() {
+    if (!game.hasEnoughToCharge) return;
+    if (!game.state.ferryCalled && !await callLastVote()) return;
     if (!game.openCharge()) {
       await settle();
       if (!game.openCharge()) return;
     }
+    await inTime(world.gather?.());
+    await chargeOpening();
     await chargeScreen();
+    if (game.phase === 'over') return; // they stay for the ending
+    await settle();
+    await inTime(world.disperse?.());
   }
 
   async function notebook() {
@@ -172,7 +188,7 @@ export function createDirector(hud) {
     inspect: id => run(() => inspect(id)),
     talk: id => run(() => talk(id)),
     /** Called on arriving in a room: something may be waiting to happen there. */
-    arrive: () => { sync(); if (game.next()) run(); },
+    arrive: () => { sync(); if (game.next()) run(); else if (!busy) hud.settled(); },
     notebook: () => run(notebook),
     map: () => run(map),
     menu: () => run(menu),

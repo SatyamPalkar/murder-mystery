@@ -1,38 +1,30 @@
-// A face that blinks, talks and changes its mood. Pictures come from art/portraits; if one is missing, the same face is
-// painted on the spot by figures/figures.js.
+// A face that blinks, talks and changes its mood. Pictures come from art/portraits; if one cannot be loaded, a plain
+// silhouette stands in for it.
 import { h } from './dom.js';
 import { game } from '../case.js';
 
 const REST = 0, MOUTH_OPEN = 1, BLINK = 2;
-const painted = new Map();
-let figures;
+const SILHOUETTE = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 480"><g fill="#2b3348"><ellipse cx="200" cy="185" rx="78" ry="102"/><path d="M165 250h70v70c70 14 125 50 140 160H25c15-110 70-146 140-160z"/></g></svg>')}`;
+const frames = new Map();
 
-const load = src => new Promise((resolve, reject) => {
+/** Resolves with the address once the picture is ready to show, or null if it cannot be loaded. */
+const load = src => new Promise(resolve => {
   const img = new Image();
   img.onload = () => resolve(src);
-  img.onerror = reject;
+  img.onerror = () => resolve(null);
   img.src = src;
 });
 
-function loadFigures() {
-  figures ??= new Promise((resolve, reject) => {
-    const script = h('script', { src: 'figures/figures.js', onload: () => resolve(BlackmereFigures), onerror: reject });
-    document.head.append(script);
-  });
-  return figures;
-}
-
-async function paint(id, expr, frame) {
-  const maker = await loadFigures();
-  const svg = maker.portrait(id, { expr, talk: frame === MOUTH_OPEN ? 1 : 0, blink: frame === BLINK ? 1 : 0 });
-  return URL.createObjectURL(new Blob([`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 480" width="600" height="720">${svg}</svg>`], { type: 'image/svg+xml' }));
-}
-
-/** The address of one frame, ready to show. */
+/** One frame, or null if it is missing. A missing frame is asked for again the next time it is needed. */
 function frameSource(id, expr, frame) {
   const key = `${id}-${expr}-${frame}`;
-  if (!painted.has(key)) painted.set(key, load(`art/portraits/${key}.webp`).catch(() => paint(id, expr, frame)).catch(() => ''));
-  return painted.get(key);
+  if (!frames.has(key)) {
+    frames.set(key, load(`art/portraits/${key}.webp`).then(src => {
+      if (!src) frames.delete(key);
+      return src;
+    }));
+  }
+  return frames.get(key);
 }
 
 export function preloadPortraits(id, moods = ['calm', 'guarded', 'shaken', 'angry']) {
@@ -42,7 +34,7 @@ export function preloadPortraits(id, moods = ['calm', 'guarded', 'shaken', 'angr
 /** One still face, for cards and lists. */
 export function face(id, { expr = 'calm', label } = {}) {
   const img = h('img', { class: 'face', alt: label || '', draggable: 'false' });
-  frameSource(id, expr, REST).then(src => { if (src) img.src = src; });
+  frameSource(id, expr, REST).then(src => { img.src = src || SILHOUETTE; });
   return img;
 }
 
@@ -56,10 +48,10 @@ export function portrait(id, expr = 'calm') {
   async function mood(next) {
     if (next === current) return;
     current = next;
-    const sources = await Promise.all([REST, MOUTH_OPEN, BLINK].map(f => frameSource(id, next, f)));
+    const [rest, ...moving] = await Promise.all([REST, MOUTH_OPEN, BLINK].map(f => frameSource(id, next, f)));
     if (current !== next) return;
     const old = el.querySelectorAll('.portrait-mood');
-    faces = sources.map(src => h('img', { src, alt: '', draggable: 'false' }));
+    faces = [rest, ...moving].map(src => h('img', { src: src || rest || SILHOUETTE, alt: '', draggable: 'false' }));
     show(REST);
     el.append(h('div', { class: 'portrait-mood' }, faces));
     for (const layer of old) { layer.classList.add('gone'); setTimeout(() => layer.remove(), 400); }

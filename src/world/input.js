@@ -7,8 +7,11 @@ const FINGER = 26;      // CSS pixels
 export function input(scene) {
   const down = new Set(); let press = null;
   const elsewhere = e => e.ctrlKey || e.metaKey || e.altKey || e.target?.closest?.('input,textarea,select,button,a,[contenteditable],[role=dialog]');
+  const skip = e => { if (!e.repeat) scene.lens.skipGlance(); };
+  for (const type of ['pointerdown', 'keydown']) window.addEventListener(type, skip, { capture: true });
   window.addEventListener('keydown', e => {
     if (!scene.controls || elsewhere(e)) return;
+    if (e.repeat && scene.lens.glance && KEYS[e.code]) { e.preventDefault(); return; } // a key still held from the last room does not cut the first look short
     if (KEYS[e.code]) { down.add(e.code); e.preventDefault(); } else if (USE.has(e.code) && !e.repeat) { e.preventDefault(); scene.interact(); }
   });
   window.addEventListener('keyup', e => down.delete(e.code));

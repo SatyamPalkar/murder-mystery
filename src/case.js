@@ -74,7 +74,12 @@ export class Case {
   get room() { return this.state.room; }
   get active() { return this.state.ids[this.state.activeSeat]; }
   get actionsLeft() { return this.solo ? Infinity : this.state.actionsLeft; }
-  get hasEnoughToCharge() { return this.state.found.size >= this.rules.NUMBERS.chargeAtClues; }
+  /** What still stands between the table and a charge: {open, clues, rooms, guests, text}. */
+  get chargeGate() {
+    const { found, visited, asked, charges } = this.state;
+    return this.rules.chargeGate({ found, visited, asked, charges: charges.length }, this.story);
+  }
+  get hasEnoughToCharge() { return this.chargeGate.open; }
 
   /** Everything done so far, for the world: clue, question, puzzle and event ids, finished votes, and the object a hint has marked. */
   get flags() {
@@ -353,7 +358,7 @@ export class Case {
     const s = this.state;
     if (this.#roundDue() !== round || !s.ids.includes(id) || s.votes[round][id] || !['keep', 'deal'].includes(choice)) return null;
     s.votes[round][id] = choice;
-    const envelope = this.rules.envelopeFor(round, choice, s.ids.indexOf(id), s.seed, [...s.found], this.story);
+    const envelope = this.rules.envelopeFor(round, choice, s.ids.indexOf(id), s.seed, [...s.found], this.story, [...s.asked]);
     if (envelope) s.envelopes[round][id] = { ...envelope, read: false };
     this.#save();
     return { complete: s.ids.every(i => s.votes[round][i]) };
@@ -391,12 +396,10 @@ export class Case {
   /** Safe to show: depends only on how many clues are in the case book. */
   get caseLabel() { return this.rules.caseStrength([...this.state.found], this.story).label; }
 
-  chargeLockText() {
-    const { NUMBERS, TEXT, fill } = this.rules, count = NUMBERS.chargeAtClues - this.state.found.size;
-    return count > 1 ? fill(TEXT.chargeLocked, { count }) : count === 1 ? TEXT.chargeLockedOne : null;
-  }
+  /** What is still missing before anyone can be named, or null. */
+  chargeLockText() { return this.chargeGate.text; }
 
-  /** Asking to name the killer calls the last vote. Returns whether the charge can be drawn up now. */
+  /** Calls the last vote if it has not been called. The screens ask the table first. Returns whether the charge can be drawn up now. */
   openCharge() {
     if (this.phase !== 'play' || !this.hasEnoughToCharge) return false;
     if (!this.state.ferryCalled) {
@@ -430,7 +433,7 @@ export class Case {
     return true;
   }
 
-  /** The result of a failed first charge: counts only. */
+  /** The result of a failed first charge, in words that do not say which part failed. */
   verdict() { return this.lastCharge && this.phase === 'play' ? this.rules.afterCharge(this.state.charges, this.story).text : null; }
   seenVerdict() {
     this.state.chargesSeen = this.state.charges.length;

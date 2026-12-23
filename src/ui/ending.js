@@ -1,9 +1,9 @@
-// The ending: a staged scene, then the ledger read aloud page by page, then what really happened.
+// The ending: a scene played over the hall, where everyone has been called together, then the ledger read aloud page by
+// page, then what really happened.
 // The page reached is saved, so a reload reopens the same one.
 import { h, button, wait } from './dom.js';
 import { ask, openPanel, focusFirst } from './panels.js';
 import { createStage, playBeats } from './stage.js';
-import { roomBackdrop } from './closeup.js';
 import { face } from './portrait.js';
 import { CREDIT } from './settings.js';
 import { game } from '../case.js';
@@ -28,13 +28,15 @@ export async function endingScreens() {
 }
 
 async function scenePage(scene, ending) {
-  const stage = createStage();
+  const stage = createStage(), heading = h('h2', { class: 'ending-title' }, scene.title);
   audio.play('sting_reveal');
   const panel = openPanel({
     label: scene.title, kind: 'scene', className: `ending-scene ending-${ending}`, dismissible: false,
-    build: () => [roomBackdrop('hall'), h('h2', { class: 'ending-title' }, scene.title), stage.el],
+    build: () => [heading, stage.el],
   });
-  await playBeats(stage, scene.beats);
+  await playBeats(stage, scene.beats.slice(0, 1));
+  heading.classList.add('read'); // so that it does not hang over the people in the hall
+  await playBeats(stage, scene.beats.slice(1));
   panel.close();
 }
 

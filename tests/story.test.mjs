@@ -57,6 +57,15 @@ describe('The story fits together', () => {
     assert.equal(plates.options.findIndex(o => o.id === plates.answer), 17 - 10);
   });
 
+  test('No guest or clue mentions Felix’s cuffs before the valet’s book is found', () => {
+    const early = story.clues.filter(c => c.id !== 'cloakroom_book' && !c.requires.includes('cloakroom_book')).map(c => c.text).join(' ');
+    assert.ok(!/chevron|cuffs?\b/i.test(early));
+  });
+
+  test('The pollen on the keys waits for Felix’s alibi and for Iris’s account', () => {
+    assert.deepEqual(story.clues.find(c => c.id === 'piano_keys').requires.toSorted(), ['q_felix_where', 'q_iris_saw']);
+  });
+
   test('Each part of the solution can be proved in more than one way', () => {
     for (const k of SLOTS) assert.ok(story.accusation[k].proofs.length >= 2, k);
   });
