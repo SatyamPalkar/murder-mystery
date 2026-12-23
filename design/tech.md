@@ -63,3 +63,19 @@ Guests stand: Vera gallery (560,650), Felix music (900,640), Iris cloakroom (900
 Smooth camera follow, path finding round furniture, depth sorting with furniture in front of people, flickering candle and lantern lighting, rain, lightning and thunder, footsteps that change with the floor, room-by-room ambience, fades between rooms, an opening scene, staged conversations with large portraits, autosave under the new key `blackmere-remake-v1`, settings, keyboard, mouse and touch, phone layout, and reduced motion. Never touch `blackmere32-v1`.
 
 Testing browser: `node /home/user/tools/shot.mjs <url> <out.png> [w] [h] [js] [wait]` (playwright-core in /home/user/tools, Chrome at /usr/bin/google-chrome, software WebGL). Serve the folder with `python3 -m http.server`. Write temporary files in /tmp, not here.
+
+## Build contract (two game-engineers, separate files)
+
+**Engineer W (world)** owns `index.html`, `src/main.js`, `src/bus.js`, `src/world/*`, `src/audio.js`, `tools/bake.mjs`, `art/sprites/*`, `art/portraits/*`.
+**Engineer C (case and screens)** owns `src/case.js`, `src/ui/*`, `style.css`, `tests/*`.
+Neither edits the other's files, the story, the rules or the figures. Ask in the final report instead.
+
+`src/bus.js`: `export const bus = { on(name, fn), off(name, fn), emit(name, data) }` (W writes it first, about ten lines; C may assume it).
+
+World to screens: `near {kind:'clue'|'guest'|'door', id, label}` or `near null` · `inspect {id}` · `talk {id}` · `room {id, first}` after arrival · `ready`.
+Screens to world, through `export const world` in `src/world/index.js`: `start(roomId, detectiveId)`, `pause()`, `resume()`, `goTo(roomId)`, `setDetective(id)`, `refresh()` (re-reads the case: which clues are found or locked, which doors are open, where guests stand), `stage(eventId)` (plays a staged moment; resolves when done), `closeUp(targetId|null)` (camera eases in), `interact()` (same as pressing E).
+World reads the case only through `src/case.js`: `game.found` (Set of clue ids), `game.visited` (Set), `game.canInspect(clueId)`, `game.doors(roomId)` → `[{to, side, label, open}]`, `game.guestRoom(guestId)`, `game.guestSpot(guestId)` → `{x, y, view}`, `game.flags` (Set), `game.settings` `{sound, music, reducedMotion, textSpeed}`.
+Audio: `audio.unlock()`, `audio.play(name)`, `audio.room(id)`, `audio.duck(on)`, `audio.setVolumes(settings)`. Names C may use: `page seal paper click clue lock_turn lock_open wrong stamp thunder gavel piano_C piano_D piano_E piano_F piano_G sting_reveal heartbeat`.
+DOM: `index.html` has `<div id="game">` (canvas) and `<div id="ui">` (everything C renders), loads `style.css`, vendor Phaser as a plain script, then `src/main.js` as a module. `main.js` imports world, `src/ui/index.js` (`export function startUI()`), and audio, exposing `window.__game = {game, world, audio, bus}` for tests.
+Portraits: `art/portraits/<id>-<expr>-<n>.webp`, n: 0 rest, 1 mouth open, 2 blink. 400x480 at 1.5x. Baked offline, never at run time.
+Everything must work from a plain static host under a content policy that allows only the page's own files, inline styles, data: and blob: images. No external fonts, no eval. Local storage may throw. The page runs in a sandboxed frame: no alert, confirm or prompt.
