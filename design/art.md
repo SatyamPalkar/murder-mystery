@@ -6,7 +6,7 @@
 
 1. Needs Python 3.13 with `bpy==5.3.1`, `numpy` and `pillow`, and a clone of https://github.com/microsoft/Microsoft-Rocketbox. Set `ROOT` in `tools/cast/rb.py` to its `Assets` folder, and run everything from one work folder.
 2. Edit the person's function in `people.py`: which body and head, cloth colours, hat, hair, jewellery, and how they stand.
-3. `python faces.py <id>` renders quick mood tests, `python faces.py <id> big` the real portraits, `python sprites.py <id>` every room frame. `./all.sh faces.py ash reed` does several. Finished frames are kept, so delete a person's old frames first. All seven take about 40 minutes on four processor cores. Detectives get only the calm mood, since the game never shows another; add `all` to the command for the rest. Felix, Vera and Iris have combed strands of hair (`combed` in `people.py`); `HAIR=.25` renders a quarter of the strands, which is enough for room frames.
+3. `python faces.py <id>` renders quick mood tests, `python faces.py <id> big` the real portraits, `python sprites.py <id> [views] [walk,idle,settle]` the room frames. `./all.sh sprites.py ash reed` does several at once. Finished frames are kept, so delete a person's old frames first. All seven take about an hour on four processor cores. Detectives get only the calm mood, since the game never shows another; add `all` to the command for the rest. Felix, Vera and Iris have combed strands of hair (`combed` in `people.py`); `HAIR=.25` renders a quarter of the strands, which is enough for room frames.
 4. `python pack.py <work> <game> [ids]` writes the sheets, portraits and `atlas.js`.
 
 | File | What it does |
@@ -16,7 +16,26 @@
 | `people.py` | the seven people, their moods and poses |
 | `faces.py`, `sprites.py`, `pack.py` | portraits, room frames, sheets |
 
-Notes for the engine: 16 walk phases, 12 idle phases from the front and 8 from the other sides. The figure's box is still `-60 -182 120 194` with feet on y = 0, at 2.25 pixels a unit. `pace` is the distance covered in one full step cycle, taken from the recorded walk, so feet do not slide sideways.
+### Room frames
+
+The figure's box is `-60 -182 120 194` with feet on y = 0, at 2.25 pixels a unit, from every side. Eight views, 45 degrees apart: `front`, `front-left`, `left`, `back-left`, `back`, `back-right`, `right`, `front-right`. Left and right are the viewer's. Key light and rim stay with the viewer, so a person turns under the light.
+
+| Frames | How many | Notes |
+| --- | --- | --- |
+| `<view>-walk-<n>` | 16 | the legs pass each other at n = 0 and 8 for everybody, the nearest the walk gets to standing |
+| `<view>-idle-<n>` | 12 from the front, 8 from the other sides | one slow breath and one shift of weight. The feet stay put |
+| `<view>-settle-<n>` | 6 | coming to rest. 0 to 2 follow walk 0, 3 to 5 follow walk 8, and both lead to idle 0. About 55 ms each |
+| `blink-<n>`, `front-left-blink-<n>`, `front-right-blink-<n>` | as idle | eyelids, laid over the idle frame of the same number |
+
+In `atlas.js` each person also has:
+
+- `pace`: floor covered in one walk cycle, in figure units, measured at the planted foot (`stride` is the recorded distance, 1 to 6 % more). It is a floor distance, so it holds for every view.
+- `land`: the walk phase, 0 to 1, at which each foot meets the floor. Use it for footsteps.
+- `lamp`: where a detective's flame hangs in each view, right of and up from the feet.
+
+The camera looks down at 14 degrees, so in the pictures the floor is foreshortened by sin 14° = .24. The rooms are painted from higher up, and the engine moves people by .78 up and down the screen. Feet therefore stay put across the screen but slip when somebody walks towards or away from the viewer. Only new frames from a higher camera (`EL` in `sprites.py`) would cure that.
+
+What gives the walk its weight, in `pose()` and `breathe()` in `people.py`: the lantern hand rides on the shoulder and swings against the left leg, the lantern swings behind the hand, and at a stop the knees give and body and lantern run on a little. Wren's cape is hung over the arms again in every frame (`drape`), so it lifts with them.
 
 ## Light
 

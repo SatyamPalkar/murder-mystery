@@ -65,12 +65,12 @@ const sounds = {
   hum: () => [[67, 0, .9], [65, .85, .35], [67, 1.15, .4], [65, 1.5, 1], [63, 2.45, .8]].forEach(([m, at, len]) => { const f = 440 * 2 ** ((m - 81) / 12); tone(f, { at, len, vol: .1, type: 'triangle', attack: .12, wet: .7 }); }),
   door: () => { puff([420, 260], { len: .5, vol: .07, q: 9, attack: .2 }); tone([95, 60], { at: .42, len: .18, vol: .26, wet: .4 }); puff(500, { at: .42, len: .06, vol: .14, wet: .3 }); },
   cough: () => cough(ctx, now(), .35, sfx),
-  step: ({ floor = 'wood', vol = 1 } = {}) => {
-    const v = vol * (.8 + Math.random() * .4), p = .92 + Math.random() * .16;
-    if (floor === 'soft') { puff(260 * p, { len: .09, vol: .16 * v, type: 'lowpass' }); return; }
+  step: ({ floor = 'wood', vol = 1, foot = 0 } = {}) => {
+    const v = vol * (.8 + Math.random() * .4), p = (foot ? 1.02 : .98) * (.95 + Math.random() * .1);
+    if (floor === 'soft') { puff(260 * p, { len: .09, vol: .4 * v, type: 'lowpass' }); return; }
     if (floor === 'wood') { tone([150 * p, 85], { len: .08, vol: .15 * v }); puff(520 * p, { len: .045, vol: .12 * v, wet: .15 }); if (Math.random() < .06) puff([330, 270], { at: .06, len: .22, vol: .025, q: 14, attack: .08 }); return; }
-    tone([210 * p, 130], { len: .05, vol: .07 * v }); puff((floor === 'tile' ? 1500 : 1150) * p, { len: .035, vol: .13 * v, q: 1.4, wet: .4 });
-    if (floor === 'tile') puff(2600, { at: .02, len: .06, vol: .03 * v, attack: .02 });
+    tone([210 * p, 130], { len: .05, vol: .16 * v }); puff((floor === 'tile' ? 1500 : 1150) * p, { len: .035, vol: .3 * v, q: 1.4, wet: .4 });
+    if (floor === 'tile') puff(2600, { at: .02, len: .06, vol: .07 * v, attack: .02 });
   },
 };
 for (const [k, m] of Object.entries(PIANO)) sounds[`piano_${k}`] = () => pianoNote(m);

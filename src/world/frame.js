@@ -13,8 +13,8 @@ export const hudBoxes = () => [...document.querySelectorAll('.hud button, .hud-p
 
 /** How far the buttons reach in from the top and bottom edges in the middle of the screen, where doorways are. */
 export function hudDepth() {
-  const w = window.innerWidth, h = window.innerHeight, middle = query => [...document.querySelectorAll(query)].map(boxOf).filter(b => real(b) && b[0] < w * .6 && b[2] > w * .4);
-  return { head: Math.max(0, ...middle('.hud-top button').map(b => b[3])), foot: Math.max(0, ...middle('.hud-foot button, .hud-lantern').map(b => h - b[1])) };
+  const w = window.innerWidth, h = window.innerHeight, middle = (query, reach) => [...document.querySelectorAll(query)].map(boxOf).filter(b => real(b) && b[0] < w * reach && b[2] > w * .4);
+  return { head: Math.max(0, ...middle('.hud-top button', .7).map(b => b[3])), foot: Math.max(0, ...middle('.hud-foot button, .hud-lantern', .6).map(b => h - b[1])) };
 }
 
 /** A portrait's picture is wider than the person in it. */

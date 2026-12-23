@@ -5,7 +5,7 @@ import { audio } from '../audio.js';
 import { clues, guests, events } from '../data/story.js';
 import { atlas } from '../../art/sprites/atlas.js';
 import { rooms, props, circle } from './rooms.js';
-import { masks } from './masks.js';
+import { masks, pieces } from './masks.js';
 import { load, makeShapes, addBlend } from './assets.js';
 import { Nav } from './nav.js';
 import { Actor } from './actor.js';
@@ -22,7 +22,13 @@ const FADE = 280;
 const FORWARD = { front: [0, 1], back: [0, -1], left: [-1, 0], right: [1, 0] };
 const LOOK = 1.7, LOOK_CALM = .8;   // seconds spent on a room's key object on a first visit
 const LOOK_AGAIN = 160; // ms between readings of what the screens cover
-const FOLLOW_GAP = 62;
+const PLACES = [78, 140, 200], ASIDE = 26, SET_OFF = .15; // companions: how far behind, how far to the side, and seconds after one another
+const ROOM_EACH = [56, 56];     // how far apart people come to rest, across and in depth
+const WALK_IN = 56;             // room pixels walked while a new room fades in
+const TURN_AWAY = 1200;         // ms before the door just come in by is offered again
+const TOUCH_WAIT = 50;          // ms before feet follow a finger, which may turn out to be the first of two
+const BEFORE_PANEL = .12, BEFORE_PANEL_STANDING = .06, PANEL_BY = .45; // seconds
+const EARSHOT = 900;
 const TELL = 90, STILL = 2000; // online, ms between words of where this detective is, moving and standing
 const FONT = '"Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif';
 const between = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -40,7 +46,8 @@ export class WorldScene extends window.Phaser.Scene {
     this.scenery = []; this.glints = []; this.signs = []; this.laid = []; this.trail = [];
     this.friends = new Set(); this.meeting = new Set(); this.everyone = false; this.sentAt = 0; this.sent = ''; // friends: the other players' detectives in this room
     this.gathered = null; // id -> [x, y] while everybody stands in the hall
-    this.hud = []; this.readAt = 0;
+    this.hud = []; this.readAt = 0; this.intent = null; this.leaving = null; this.waitUntil = 0; // intent: what the detective is turning to look at; leaving: the way out they are walking
+    this.ring = this.add.image(0, 0, 'ring').setDepth(DEPTH.mark).setTint(0xffdca0).setBlendMode(this.glow).setAlpha(0);
     this.input2 = input(this);
     this.cameras.main.setBackgroundColor(0x05060a); this.cameras.main.fadeOut(0);
   }
@@ -52,16 +59,16 @@ export class WorldScene extends window.Phaser.Scene {
    * `spots` (id -> {x, y, view}) puts people exactly there instead, and does not count as a visit; `gathered` holds them there.
    */
   async enter(roomId, from, { spots = null, gathered = null } = {}) {
-    this.busy = true; this.setNear(null); this.input2.clear();
+    this.busy = true; this.setNear(null); this.input2.clear(); this.intent = null;
     const cam = this.cameras.main, cast = [...this.party, ...guests.map(g => g.id).filter(id => gathered || game.guestRoom(id) === roomId)];
     if (this.roomId) { audio.play('door'); await this.fade('Out'); }
     await load(this.textures, [`room:${roomId}`, 'sheet:props', ...cast.map(id => `sheet:${id}`)]);
-    this.#clear(); this.gathered = gathered;
+    this.#clear(); this.gathered = gathered; this.leaving = null;
     const room = this.room = rooms[roomId]; this.roomId = roomId;
     this.scenery.push(this.add.image(0, 0, `room:${roomId}`).setOrigin(0).setDepth(DEPTH.floor));
-    for (const [name, foot, outlines] of masks[roomId]) {
-      const xs = outlines.flatMap(p => p.filter((_, i) => i % 2 === 0)), ys = outlines.flatMap(p => p.filter((_, i) => i % 2));
-      this.scenery.push(this.add.image(Math.min(...xs), Math.min(...ys), `cut:${roomId}:${name}`).setOrigin(0).setDepth(foot));
+    for (const piece of masks[roomId]) {
+      const { box: [, y], strips } = pieces(piece);
+      strips.forEach(([x, , near], i) => this.scenery.push(this.add.image(x, y, `cut:${roomId}:${piece[0]}`, i).setOrigin(0).setDepth(near)));
     }
     this.nav = new Nav(room, () => this.#standing());
     this.lights2.setRoom(room); this.lights2.list.forEach(l => { l.power = 1; }); this.weather.setRoom(room);
@@ -74,11 +81,12 @@ export class WorldScene extends window.Phaser.Scene {
       const place = game.online && !this.everyone ? game.ids.indexOf(id) : i;
       const [fx, fy] = FORWARD[way.face], [back, side] = this.party.length > 1 || game.online ? [[-34, 0], [20, -1], [26, 1], [64, .25]][place] : [0, 0], lateral = side * 84;
       const spot = this.nav.nearest(way.arrive[0] - fx * back + (fx ? 0 : lateral), way.arrive[1] - fy * back * .7 + (fx ? lateral * .6 : 0));
-      this.actors.set(id, new Actor(this, id, spots?.[id] || { ...spot, view: way.face }));
+      const start = !spots && room.doors[from] && !this.calm ? this.#behind(spot, fx, fy, way.zone) : spot, a = new Actor(this, id, spots?.[id] || { ...start, view: way.face });
+      this.actors.set(id, a); if (start !== spot) a.follow([spot]);
     });
     const exit = Object.values(room.doors).find(d => d.face === 'back');
     this.lens.exit = exit && { y: exit.arrive[1], edge: exit.zone[3] };
-    this.trail = [];
+    this.trail = []; this.cameBy = from; this.cameAt = this.time.now; this.ring.at = null;
     this.refresh(true);
     this.lens.closeUp(null);
     const first = !spots && !game.beenTo(roomId);
@@ -89,6 +97,12 @@ export class WorldScene extends window.Phaser.Scene {
     this.busy = false;
     if (!spots) bus.emit('room', { id: roomId, first });
     this.#preloadNext();
+  }
+
+  /** People are still walking when a room comes into view: a place a few steps back, if there is floor and it is not the doorway itself. */
+  #behind(spot, fx, fy, zone) {
+    for (let k = WALK_IN; k >= 24; k -= 8) { const q = { x: spot.x - fx * k, y: spot.y - fy * k * .78 }; if (outside(q.x, q.y, zone) > 6 && this.nav.clear(spot, q, true)) return q; }
+    return spot;
   }
 
   fade(way) {
@@ -196,7 +210,7 @@ export class WorldScene extends window.Phaser.Scene {
   // ------------------------------------------------------------------------------------------------ reaching things
 
   // While a staged moment plays, a request to hand back control waits until the moment is over.
-  setControls(on) { this.wanted = on; on = on && !this.staging && !this.gathered; this.controls = on; if (!on) { this.input2.clear(); this.player?.halt(); this.setNear(null); } }
+  setControls(on) { this.wanted = on; on = on && !this.staging && !this.gathered; this.controls = on; if (!on) { this.input2.clear(); this.player?.halt(); this.intent = null; this.setNear(null); } }
 
   setNear(next) {
     const key = n => n && `${n.kind}:${n.id}`;
@@ -214,20 +228,33 @@ export class WorldScene extends window.Phaser.Scene {
       offer('clue', id, clues.find(q => q.id === id)?.object || '', d + (game.found.has(id) ? .4 : 0));
     }
     for (const id of this.guestIds) { const a = this.actors.get(id); if (!a.leaving) offer('guest', id, guests.find(g => g.id === id).name, Math.hypot(p.x - a.x, (p.y - a.y) * 1.3) / REACH.guest); }
-    for (const s of this.signs) if (s.open) offer('door', s.to, s.label, outside(p.x, p.y, s.door.zone) / REACH.door + .1);
+    for (const s of this.signs) if (s.open && !(s.to === this.cameBy && this.time.now - this.cameAt < TURN_AWAY)) offer('door', s.to, s.label, outside(p.x, p.y, s.door.zone) / REACH.door + .1);
     this.setNear(best);
   }
 
   /** Do what the prompt offers. */
-  interact(target = this.near) {
-    if (!target || this.busy) return;
-    const p = this.player; p.halt(); p.vx = p.vy = 0;
-    if (target.kind === 'door') { this.enter(target.id, this.roomId).catch(this.recover); return; }
-    if (target.kind === 'guest') { const a = this.actors.get(target.id); if (!a) return; a.halt(); p.look(a.x, a.y); a.look(p.x, p.y, false); bus.emit('talk', { id: target.id }); return; }
-    const c = this.room.clues[target.id]; p.look(c.at[0], c.at[1] + 40); bus.emit('inspect', { id: target.id });
+  interact(target = this.near, wait = BEFORE_PANEL_STANDING) {
+    if (!target || this.busy || this.intent) return;
+    const p = this.player;
+    if (target.kind === 'door') { // they walk on while the light fades
+      const [fx, fy] = FORWARD[this.room.doors[target.id].face]; this.leaving = [-fx, -fy];
+      this.enter(target.id, this.roomId).catch(this.recover); return;
+    }
+    p.halt();
+    if (target.kind === 'guest') { const a = this.actors.get(target.id); if (!a) return; a.halt(); p.look(a.x, a.y); }
+    else { const c = this.room.clues[target.id]; p.look(c.at[0], c.at[1] + 40); }
+    this.intent = { target, wait, left: PANEL_BY, since: 0 };
+  }
+  /** Turn to it, breathe, and only then look. */
+  #intend(dt) {
+    const { intent: n, player: p } = this, { kind, id } = n.target; n.left -= dt; n.since += dt;
+    if (kind === 'guest' && n.since > .15) this.actors.get(id)?.look(p.x, p.y, false);
+    if (!p.walking && p.view === p.wanted) n.wait -= dt;
+    if (n.wait > 0 && n.left > 0) return;
+    this.intent = null; bus.emit(kind === 'guest' ? 'talk' : 'inspect', { id });
   }
   /** A room that will not load leaves the player where they were, not in the dark. */
-  recover = error => { console.error(error); this.busy = false; this.cameras.main.fadeIn(FADE, 5, 6, 10); };
+  recover = error => { console.error(error); this.busy = false; this.leaving = null; this.player?.halt(); this.cameras.main.fadeIn(FADE, 5, 6, 10); };
 
   /** What lies under a tap, generously. `slack` is a finger's width in room pixels. */
   targetAt(x, y, slack) {
@@ -240,18 +267,28 @@ export class WorldScene extends window.Phaser.Scene {
   }
 
   /** Walk to something and use it, or just walk. */
-  goTowards(target, x, y) {
+  goTowards(target, x, y, { held = false, touch = false } = {}) {
     const p = this.player; let to = { x, y };
     if (target?.kind === 'clue') { const [sx, sy] = this.room.clues[target.id].stand; to = { x: sx, y: sy }; }
     if (target?.kind === 'guest') { const a = this.actors.get(target.id), side = p.x < a.x ? -1 : 1; to = this.nav.free(a.x + side * 82, a.y + 6) ? { x: a.x + side * 82, y: a.y + 6 } : { x: a.x - side * 82, y: a.y + 6 }; }
     if (target?.kind === 'door') { const [x0, y0, x1, y1] = this.room.doors[target.id].zone; to = { x: (x0 + x1) / 2, y: (y0 + y1) / 2 }; }
     const path = this.nav.path(p, to); if (!path) return;
-    if (target && Math.hypot(p.x - path.at(-1).x, p.y - path.at(-1).y) < 10) { this.interact(target); return; }
-    p.follow(path, ok => { if (ok && target && this.controls) this.interact(target); });
+    const end = path.at(-1), away = Math.hypot(p.x - end.x, p.y - end.y), again = !held && p.path && this.ring.at && Math.hypot(end.x - this.ring.at.x, end.y - this.ring.at.y) < 40;
+    if (held && away < 24) return;
+    this.intent = null;
+    if (target && away < 10) { this.interact(target); return; }
+    p.follow(path, ok => { if (ok && target && this.controls) this.interact(target, BEFORE_PANEL); });
+    p.hurry = Boolean(again); this.waitUntil = touch && !p.walking ? this.time.now + TOUCH_WAIT : 0;
+    this.#mark(end, held);
   }
-  ripple(x, y) {
-    const ring = this.add.image(x, y, 'ring').setDepth(DEPTH.mark).setTint(0xffdca0).setScale(.12).setAlpha(.7).setBlendMode(this.glow);
-    this.tweens.add({ targets: ring, scale: .42, alpha: 0, duration: 520, ease: 'Quad.Out', onComplete: () => ring.destroy() });
+  /** One ring on the floor shows where the detective is going to stand. */
+  #mark(at, held) {
+    const r = this.ring; if (!held || !r.at) { r.setPosition(at.x, at.y).setAlpha(this.calm ? .35 : .7).setScale(this.calm ? .42 : .12); }
+    r.at = at; r.quiet = held;
+  }
+  #showRing(dt) {
+    const r = this.ring, on = r.at && this.player.path && !this.busy, k = Math.min(1, dt * 12); if (!on) r.at = null; else r.setPosition(r.x + (r.at.x - r.x) * k, r.y + (r.at.y - r.y) * k);
+    r.alpha += ((on ? (r.quiet ? .25 : .38) : 0) - r.alpha) * k; r.setScale(r.scaleX + (.42 - r.scaleX) * k);
   }
 
   // ------------------------------------------------------------------------------------------------ every frame
@@ -259,22 +296,21 @@ export class WorldScene extends window.Phaser.Scene {
   update(time, ms) {
     if (!this.room || !this.player) return;
     const dt = Math.min(ms, 50) / 1000, p = this.player;
-    const move = (a, dx, dy) => this.nav.step(a, dx, dy), drift = (a, dx, dy) => ({ x: a.x + dx, y: a.y + dy });
+    const move = (a, dx, dy) => this.nav.step(a, dx, dy), glide = (a, dx, dy) => this.nav.step(a, dx, dy, true); // glide: guests do not hold these people up, furniture does
     for (const a of this.actors.values()) a.still = this.calm;
     let [ix, iy] = this.controls && !this.busy ? this.input2.direction() : [0, 0];
-    if (ix || iy) { if (p.path) p.halt(); } else [ix, iy] = p.steer();
-    p.update(dt, ix, iy, move);
-    if (p.stepped) audio.play('step', { floor: this.#floorAt(p.x, p.y) });
-    if (this.gathered) for (const id of this.party.slice(1)) this.actors.get(id).update(dt, ...this.actors.get(id).steer(), drift); else if (!game.online) this.#followers(dt, move);
-    if (game.online) this.#online(time, dt, drift);
-    for (const id of this.guestIds) {
-      const a = this.actors.get(id); if (!a) continue;
-      a.update(dt, ...a.steer(), drift);
-      if (a.stepped) audio.play('step', { floor: this.#floorAt(a.x, a.y), vol: .45 });
-      if (this.gathered) { if (!a.path) a.face(a.view0); } else if (!a.path && !a.leaving) { const d = Math.hypot(a.x - p.x, (a.y - p.y) * 1.3); if (d < 185) a.look(p.x, p.y, false); else if (d > 230) a.face(a.view0); }
-    }
+    if (ix || iy) { if (p.path) p.halt(); this.intent = null; p.hurry = this.input2.shift; }
+    else if (this.busy && this.leaving && !p.path) [ix, iy] = this.leaving;
+    else if (time >= this.waitUntil) [ix, iy] = p.steer();
+    p.update(dt, ix, iy, move); this.#hear(p, 1);
+    if (this.intent) this.#intend(dt);
+    if (this.gathered) for (const id of this.party.slice(1)) this.#walk(this.actors.get(id), dt, glide, .3); else if (!game.online) this.#followers(time, dt, move, glide);
+    if (game.online) this.#online(time, dt, glide);
+    for (const id of this.guestIds) { const a = this.actors.get(id); if (!a) continue; this.#walk(a, dt, glide, .45); if (this.gathered) { if (!a.path) a.face(a.view0); } else if (!a.path && !a.leaving) this.#notice(a, dt); }
+    if (this.controls && !this.busy) this.#idle(time, dt);
+    this.#showRing(dt);
     const lanterns = [...new Set([...this.party, ...this.friends])].filter(id => this.actors.has(id)).map((id, i) => { const l = this.actors.get(id).lantern; l.power += ((i ? .34 : .92) * this.lights2.level - l.power) * Math.min(1, dt * 5); l.r = i ? 230 : 400; return l; });
-    for (const a of this.actors.values()) a.castShadow(this.lights2.strongest(a.x, a.y, lanterns, a.lantern));
+    for (const a of this.actors.values()) a.castShadow(this.lights2.strongest(a.x, a.y, lanterns, a.lantern), dt);
     if (time > this.readAt) { this.readAt = time + LOOK_AGAIN; this.#readScreens(); }
     for (const a of this.actors.values()) a.veil += ((this.lens.hides(a.box) ? 0 : 1) - a.veil) * Math.min(1, dt * 6);
     this.lights2.update(time / 1000, lanterns); this.weather.update(dt); this.lens.update(dt, p);
@@ -282,26 +318,84 @@ export class WorldScene extends window.Phaser.Scene {
     if (!this.controls || this.busy) return;
     this.#findNear();
     // Walking into an open doorway goes through it; a door the player has just come in by must be left first.
-    for (const s of this.signs) if (s.open && outside(p.x, p.y, s.door.zone) === 0 && p.moving) { this.interact({ kind: 'door', id: s.to }); break; }
+    for (const s of this.signs) if (s.open && outside(p.x, p.y, s.door.zone) === 0 && p.walking) { this.interact({ kind: 'door', id: s.to }); break; }
   }
 
   #floorAt(x, y) { return this.room.soft.some(r => outside(x, y, r) === 0) ? 'soft' : this.room.ground; }
 
-  /** The other detectives keep to the leader's footsteps, a little way back. */
-  #followers(dt, move) {
-    const p = this.player, t = this.trail, last = t.at(-1);
+  /** Other people's steps are quieter the further off they are. */
+  #hear(a, vol) { if (a.stepped) audio.play('step', { floor: this.#floorAt(a.x, a.y), vol: vol * a.stepped * Math.max(.2, 1 - Math.hypot(a.x - this.player.x, a.y - this.player.y) / EARSHOT), foot: a.side }); }
+  #walk(a, dt, glide, vol) { a.update(dt, ...a.steer(), glide); this.#hear(a, vol); }
+
+  /** A guest looks round a moment after somebody comes near, and turns to them only if they stay. */
+  #notice(a, dt) {
+    const p = this.player, d = Math.hypot(a.x - p.x, (a.y - p.y) * 1.3);
+    if (d < 185) { a.seen = (a.seen || 0) + dt; a.lost = 0; a.late ||= .25 + Math.random() * .35; } else if (d > 230) { a.lost = (a.lost || 0) + dt; a.seen = 0; }
+    if (a.seen > .5 && d < 124) a.look(p.x, p.y, false); else if (a.seen > a.late) a.glance(p.x, p.y, a.view0);
+    else if (a.lost > 1.5 && !a.away) { a.face(a.view0); a.late = 0; }
+  }
+
+  /** Nobody stands like a statue: now and then one person looks aside, and a detective left alone looks at what is in reach. */
+  #idle(time, dt) {
+    const p = this.player; p.idling = p.walking ? 0 : (p.idling || 0) + dt;
+    if (p.idling > 2.5 && p.idling - dt <= 2.5) { const c = this.near?.kind === 'clue' && this.room.clues[this.near.id].at, g = this.near?.kind === 'guest' && this.actors.get(this.near.id); if (c) p.look(c[0], c[1] + 40); else if (g) p.look(g.x, g.y); }
+    if (this.calm) return;
+    if (this.aside) { const { a, back, view, until } = this.aside; if (time > until) { if (!a.walking && a.wanted === view) a.face(back); a.away = false; this.aside = null; } return; }
+    this.asideAt ||= time + 9000;
+    if (time < this.asideAt) return;
+    this.asideAt = time + 9000 + Math.random() * 7000;
+    const able = [...this.party, ...this.guestIds].map(id => this.actors.get(id)).filter(a => a && a.gait === 'stand' && !a.path && !a.leaving && !a.seen && (a !== p || (p.idling > 4 && !this.near))), a = able[Math.floor(Math.random() * able.length)];
+    if (a) { const back = a.wanted, view = Actor.beside(back, Math.random() < .5 ? 1 : -1); this.aside = { a, back, view, until: time + 1400 }; a.away = true; a.face(view); }
+  }
+
+  /** The other detectives keep to the leader's footsteps, a loose group a little way back. */
+  #followers(time, dt, move, glide) {
+    const p = this.player, t = this.trail, last = t.at(-1), resting = [];
     if (!last || Math.hypot(p.x - last.x, p.y - last.y) > 12) { t.push({ x: p.x, y: p.y }); if (t.length > 60) t.shift(); }
     this.party.slice(1).forEach((id, i) => {
-      const a = this.actors.get(id), goal = t.at(-1 - Math.round(FOLLOW_GAP * (i + 1) / 12)) || a, gap = Math.hypot(a.x - p.x, (a.y - p.y) * 1.3), away = Math.hypot(goal.x - a.x, goal.y - a.y) || 1;
-      const go = away > 14 && gap > FOLLOW_GAP * (a.walking ? .95 : 1.3), k = Math.min(1.12, away / 40);
-      a.update(dt, go ? (goal.x - a.x) / away * k : 0, go ? (goal.y - a.y) / away * k : 0, (q, dx, dy) => { const n = move(q, dx, dy); return n.x === q.x && n.y === q.y && away > 150 ? { ...goal } : n; });
-      if (a.stepped) audio.play('step', { floor: this.#floorAt(a.x, a.y), vol: .3 });
-      if (!go && gap < 170 && !a.walking && !p.moving) a.look(p.x, p.y, false);
+      const a = this.actors.get(id);
+      if (a.path) a.update(dt, ...a.steer(), glide); // on the way in from the door
+      else {
+        if (p.walking) { a.rest = null; a.after = (a.after || 0) + dt; } else a.after = 0;
+        const goal = a.rest || this.#place(i), away = Math.hypot(goal.x - a.x, goal.y - a.y), close = Math.abs(p.x - a.x) < ROOM_EACH[0] && Math.abs(p.y - a.y) < ROOM_EACH[1];
+        if (!p.walking && !a.rest) a.rest = this.#clearSpot(a, i, resting);
+        // A leader who comes back is given way to.
+        if (p.walking && close && !a.walking && !a.asideTo) { const n = Math.hypot(p.vx, p.vy) || 1; a.asideTo = [40, -40, 64, -64].map(k => ({ x: a.x - p.vy / n * k, y: a.y + p.vx / n * k })).find(q => this.nav.clear(a, q)); }
+        const to = a.asideTo || goal, off = Math.hypot(to.x - a.x, to.y - a.y), rests = Boolean(a.asideTo || !p.walking);
+        const go = a.walking || (rests ? off > 5 : away > 34 && a.after > SET_OFF * (i + 1));
+        a.led = Math.max(150, p.speed); const was = { x: a.x, y: a.y };
+        a.update(dt, ...(go ? a.chase(this.nav.lead(a, to), to, rests ? 1 : between(off / 24, .3, 1.25), rests) : [0, 0]), a.held > .4 ? glide : move);
+        a.held = go && a.walking && Math.hypot(a.x - was.x, a.y - was.y) < .3 ? (a.held || 0) + dt : Math.max(0, (a.held || 0) - dt * .5);
+        if (a.asideTo && (off < 6 || !a.walking && a.since > .3)) a.asideTo = null;
+        if (away > 400 || a.held > 1.5) this.#hop(a, goal);
+        // Each turns to the leader in their own time.
+        if (a.walking || p.walking) a.lookIn = .3 + Math.random() * .6; else if ((a.lookIn -= dt) < 0 && !a.away) a.look(p.x, p.y, false);
+      }
+      resting.push(a.rest || a);
+      if (a.stepped && time > (this.quietUntil || 0)) { this.quietUntil = time + 120; this.#hear(a, .3); } // four detectives do not sound like a crowd
     });
+  }
+  /** Where companion number i walks: a way back along the trail, and a little to one side. */
+  #place(i, aside = i % 2 ? 1 : -1) {
+    const t = this.trail, n = Math.max(0, t.length - 1 - Math.round(PLACES[i] / 12)), at = t[n], to = t[Math.min(t.length - 1, n + 3)], d = Math.hypot(to.x - at.x, to.y - at.y) || 1;
+    const side = { x: at.x - (to.y - at.y) / d * ASIDE * aside, y: at.y + (to.x - at.x) / d * ASIDE * aside };
+    return this.nav.floor(side.x, side.y) ? side : at;
+  }
+  /** Where they come to rest: near their place, but not inside anybody, nor in a doorway. */
+  #clearSpot(a, i, others) {
+    const p = this.player, goal = this.trail.length * 12 > PLACES[i] ? this.#place(i) : { x: a.x, y: a.y };
+    const good = q => this.nav.free(q.x, q.y) && [p, ...others].every(o => Math.abs(o.x - q.x) >= ROOM_EACH[0] || Math.abs(o.y - q.y) >= ROOM_EACH[1]) && this.signs.every(s => outside(q.x, q.y, s.door.zone) > 10);
+    for (const [dx, dy] of [[0, 0], [60, 0], [-60, 0], [0, 34], [0, -34], [60, 34], [-60, 34], [60, -34], [-60, -34], [120, 0], [-120, 0], [0, 68], [0, -68]]) { const q = { x: goal.x + dx, y: goal.y + dy }; if (good(q)) return q; }
+    return goal;
+  }
+  /** Somebody who is much too far away fades out there and in here. */
+  #hop(a, to) {
+    if (a.hopping) return; a.hopping = true;
+    this.tweens.add({ targets: a, alpha: 0, duration: 160, onComplete: () => { a.x = to.x; a.y = to.y; a.way = a.rest = a.asideTo = null; a.held = 0; this.tweens.add({ targets: a, alpha: 1, duration: 160, onComplete: () => { a.hopping = false; } }); } });
   }
 
   /** Online: tells the others where this detective is, and walks theirs to where their players last were. */
-  #online(time, dt, drift) {
+  #online(time, dt, glide) {
     const p = this.player;
     if (!this.busy && !this.gathered && time > this.sentAt) {
       const at = { room: this.roomId, x: Math.round(p.x), y: Math.round(p.y), view: p.wanted }, key = Object.values(at).join();
@@ -314,12 +408,14 @@ export class WorldScene extends window.Phaser.Scene {
       else if (!present && a && this.friends.has(id) && !a.leaving) { a.leaving = true; this.tweens.add({ targets: a, alpha: 0, duration: 300, onComplete: () => this.#part(id, a) }); }
     }
     for (const id of [...this.friends]) {
-      const a = this.actors.get(id), at = online.places.get(id), dx = at.x - a.x, dy = at.y - a.y, away = Math.hypot(dx, dy), k = Math.min(1.3, away / 26);
-      if (away > 320) { a.x = at.x; a.y = at.y; }
-      const go = away > 5 && !a.leaving;
-      a.update(dt, go ? dx / away * k : 0, go ? dy / away * k / .78 : 0, drift);
-      if (!go && !a.moving) a.face(at.view);
-      if (a.stepped) audio.play('step', { floor: this.#floorAt(a.x, a.y), vol: .35 });
+      const a = this.actors.get(id), at = online.places.get(id), away = Math.hypot(at.x - a.x, at.y - a.y);
+      if (!a.goal || a.goal.x !== at.x || a.goal.y !== at.y) { a.goal = at; a.goalAt = time; }
+      const rests = time - a.goalAt > TELL * 2, go = !a.leaving && (a.walking || away > 5); // round the furniture, not through it
+      if (away > 320 && !a.leaving) this.#hop(a, at);
+      a.led = 150 + between(away - 30, 0, 60);
+      a.update(dt, ...(go ? a.chase(this.nav.lead(a, at), at, rests ? 1 : between(away / 26, .3, 1.3), rests) : [0, 0]), glide);
+      if (!a.walking) a.face(at.view);
+      this.#hear(a, .35);
       const unit = this.lens.ratio / this.lens.zoom;
       if (a.saidUntil < time) { a.saidUntil = Infinity; a.tag.setText(game.nameOf(id)); }
       a.tag.setPosition(a.x, a.box[1] - 4 * unit).setScale(.5 * unit).setAlpha(a.shown * (this.controls || a.saidUntil < Infinity ? .95 : 0));

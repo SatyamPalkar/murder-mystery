@@ -10,17 +10,18 @@ const FINGER = 26;      // CSS pixels
 const STEP = 1.15;      // how much nearer one press of + goes
 
 export function input(scene) {
-  const down = new Set(); let press = null;
+  const down = new Set(); let press = null, shift = false;
   const elsewhere = e => e.ctrlKey || e.metaKey || e.altKey || e.target?.closest?.('input,textarea,select,button,a,[contenteditable],[role=dialog]');
   const skip = e => { if (!e.repeat) scene.lens.skipGlance(); };
   for (const type of ['pointerdown', 'keydown']) window.addEventListener(type, skip, { capture: true });
   window.addEventListener('keydown', e => {
+    shift = e.shiftKey;
     if (!scene.controls || elsewhere(e)) return;
     if (e.repeat && scene.lens.glance && KEYS[e.code]) { e.preventDefault(); return; } // a key still held from the last room does not cut the first look short
     if (e.key === '+' || e.key === '=' || e.key === '-') { e.preventDefault(); zoom(e.key === '-' ? 1 / STEP : STEP); return; }
     if (KEYS[e.code]) { down.add(e.code); e.preventDefault(); } else if (USE.has(e.code) && !e.repeat) { e.preventDefault(); scene.interact(); }
   });
-  window.addEventListener('keyup', e => down.delete(e.code));
+  window.addEventListener('keyup', e => { shift = e.shiftKey; down.delete(e.code); });
   window.addEventListener('blur', () => down.clear());
 
   let saving = null;
@@ -44,8 +45,7 @@ export function input(scene) {
     if (!scene.controls || scene.busy || !scene.room || gap) return;
     const p = at(pointer), target = scene.targetAt(p.x, p.y, slack(pointer));
     press = { pointer, since: scene.time.now, next: 0, target };
-    if (!target) scene.ripple(p.x, p.y);
-    scene.goTowards(target, p.x, p.y);
+    scene.goTowards(target, p.x, p.y, { touch: pointer.wasTouch });
   });
   const release = () => { press = null; };
   scene.input.on('pointerup', release); scene.input.on('pointerupoutside', release); scene.input.on('gameout', release);
@@ -57,9 +57,10 @@ export function input(scene) {
 
   return {
     clear() { down.clear(); press = null; },
+    get shift() { return shift; },
     direction() {
       const now = scene.time.now;
-      if (press && !press.target && now - press.since > HOLD && now > press.next) { press.next = now + 140; const p = at(press.pointer); scene.goTowards(null, p.x, p.y); }
+      if (press && !press.target && now - press.since > HOLD && now > press.next) { press.next = now + 140; const p = at(press.pointer); scene.goTowards(null, p.x, p.y, { held: true }); }
       let x = 0, y = 0; for (const k of down) { x += KEYS[k][0]; y += KEYS[k][1]; }
       const n = Math.hypot(x, y); return n ? [x / n, y / n] : [0, 0];
     },

@@ -35,7 +35,7 @@ def lantern(p,side='L'):
     p.lantern=(o,l,side); return o
 def hang(p):
     if not getattr(p,'lantern',None): return
-    o,l,side=p.lantern; h=(p.at(f'{side} Finger1')+p.at(f'{side} Finger3'))/2; k=(p.at(f'{side} Finger11')+p.at(f'{side} Finger31'))/2; g=h.lerp(k,.6)+Vector((0,0,-.012)); o.location=g; l.location=g+Vector((0,0,-.17))
+    o,l,side=p.lantern; h=(p.at(f'{side} Finger1')+p.at(f'{side} Finger3'))/2; k=(p.at(f'{side} Finger11')+p.at(f'{side} Finger31'))/2; g=h.lerp(k,.6)+Vector((0,0,-.012)); R=Matrix.Rotation(math.radians(getattr(p,'swing',(0,0))[0]),3,'X')@Matrix.Rotation(math.radians(getattr(p,'swing',(0,0))[1]),3,'Y'); o.rotation_euler=R.to_euler(); o.location=g; l.location=g+R@Vector((0,0,-.17))
 
 def coat_tail(p,grow,waist):
     """Lengthen a coat below the waist."""
@@ -220,11 +220,29 @@ def third():
     def stand(t): p.reach('R',(-.10,-.205,1.075),(-1,.5,-.5)); p.hand('R',(.9,-.15,.15),(0,1,.1)); p.curl('R',30)
     p.stand=stand; return detective(p)
 
+def drape(p,src,rows,n):
+    """Hang a cape over the arms, in every pose: cloth is pushed out where an arm is, and falls from there to the hem."""
+    src.hide_render=True
+    for m in [m for m in src.modifiers if m.type!='ARMATURE']: src.modifiers.remove(m)
+    def build():
+        e=src.evaluated_get(bpy.context.evaluated_depsgraph_get()); me=e.to_mesh(); W=e.matrix_world; V=np.array([W@v.co for v in me.vertices]); F=[f.vertices[:] for f in me.polygons]; I=[f.material_index for f in me.polygons]; e.to_mesh_clear()
+        c=np.array([0,.03]); d=V[:,:2]-c; R=np.hypot(d[:,0],d[:,1]); D=d/R[:,None]; need=np.zeros(len(V))
+        for q in 'LR':
+            S,E,H=[np.array(p.at(f'{q} {b}')) for b in('UpperArm','Forearm','Hand')]
+            for a,b,ks,r0,r1 in((S,E,np.linspace(.12,1,12),.066,.060),(E,H,np.linspace(.08,.72,9),.060,.046)):
+                for k in ks:
+                    o=a+(b-a)*k; r=r0+(r1-r0)*k; x=o[:2]-c; along=D@x; off=(D**2).sum(1)*(x@x)-along**2; dz=V[:,2]-o[2]; dz=np.where(dz<0,dz*.18,dz); h=r*r-off-dz*dz
+                    need=np.maximum(need,np.where((h>0)&(along>0),along+np.sqrt(np.maximum(h,0))-R,0))
+        P=need.reshape(rows,n); Q=P.copy()
+        for _ in range(14): Q=np.maximum(P,(Q+np.roll(Q,1,1)+np.roll(Q,-1,1)+np.vstack([Q[:1],Q[:-1]])+np.vstack([Q[1:],Q[-1:]]))/5)
+        for _ in range(2): Q=(2*Q+np.roll(Q,1,1)+np.roll(Q,-1,1))/4
+        V[:,:2]+=D*(Q.ravel()+.004*(Q.ravel()>.002))[:,None]; return mesh('cape',V,F,list(src.data.materials),I,subd=1,thick=.002)
+    p.live.append(build)
 def fourth():
     p=Person('f','Female_Adult_11','Female_Adult_11'); p.id='fourth'
     a=load(tex(p.bodyname,'body')); N=a.shape[0]; yy,xx=np.mgrid[0:N,0:N]/N; legs=(yy>.56)&((xx<.36)|(xx>.66))&(a.mean(2)>.36); sk=skin_mask(a)&(a.mean(2)>.5)&~legs; a=dye(a,~sk&~legs,'#2a2833',gamma=.9); a=dye(a,legs,'#33241f',gamma=.7); p.body_texture(a)
     p.head_texture(hair_dye('fourth',p.headname,'#1d0f09','#6a3d22')); p.drop(p.head,lambda c,u,m:c.y>.165 or ('opacity' in m and c.y>.12))
-    p.drop(p.body,lambda c,u,m:c.z>1.14 and abs(c.x)<.40)
+    p.drop(p.body,lambda c,u,m:c.z>1.14 and abs(c.x)<.24)
     beret(p,'#4d1512'); hm=[hair_mat('h1','#40210f'),hair_mat('h2','#5a3219')]
     path=[]                                   # a plait that comes forward over the right shoulder
     ctl=[(-.045,.155,1.60),(-.075,.135,1.54),(-.098,.075,1.475),(-.105,-.005,1.435),(-.100,-.075,1.385),(-.092,-.115,1.31),(-.086,-.128,1.23),(-.082,-.130,1.16)]
@@ -247,7 +265,7 @@ def fourth():
     side=lambda t:smooth(.55,.95,abs(math.cos(t)))
     def cw(u,t):
         s=side(t)*smooth(.1,.4,u)*.35; L=s if math.cos(t)>0 else 0; return {'Spine2':1-s,'L UpperArm':L*.8,'R UpperArm':(s-L)*.8,'L Clavicle':L*.2,'R Clavicle':(s-L)*.2}
-    loft(p,cape,20,72,[m,ln],cw,matrow=lambda i,j:1 if i==18 else 0)
+    drape(p,loft(p,cape,20,72,[m,ln],cw,matrow=lambda i,j:1 if i==18 else 0),20,72)
     def collar(u,t): f=max(0,-math.sin(t)); return ((.057+.034*u)*math.cos(t),.034+(.056+.038*u)*math.sin(t),1.485-.045*u-.020*f*u-.012*f+.012*math.sin(math.pi*u))
     loft(p,collar,7,48,m,lambda u,t:{'Spine2':.7,'Neck':.3}); p.add(balls('clasp',[Vector((0,-.068,1.425))],.011,plain('brass','#c79a45',.3,.9)),'Bip01 Spine2')
     p.near=.055; p.stand=lambda t:None; return detective(p)
@@ -344,16 +362,43 @@ def books(p,on):
         g=(p.at('R Finger12')+p.at('R Finger02'))/2; pen.matrix_world=Matrix.Translation(g)@Vector((-.35,.25,.9)).to_track_quat('Z','Y').to_matrix().to_4x4()@Matrix.Translation((0,0,-.035))
 CAST={f.__name__:f for f in(ash,reed,third,fourth,vera,felix,iris)}
 
+def walk_name(p): return ('f_walk_slow_01' if getattr(p,'slow',0) else 'f_walk_neutral_01') if p.sex=='f' else 'm_walk_neutral_01'
+def shoulder(p):
+    """Where the lantern shoulder is on average in the walk; the hand rides on its movement."""
+    if not hasattr(p,'mid'):
+        P=[]
+        for i in range(8): p.action(walk_name(p),i/8); P.append(p.at('L UpperArm'))
+        p.mid=sum(P,Vector())/8
+    return p.mid
+def breathe(p,t):
+    """Standing: one slow breath and one shift of the weight from foot to foot in a loop. The recorded breathing is too small to see at game size."""
+    s=math.sin(TAU*t); b=.5-.5*math.cos(TAU*t); d=Vector((.017*s,0,-.004*abs(s)-.002)); p.hips(d); p.off=d+Vector((0,-.003*b,.007*b))
+    p.turn('Pelvis',(0,1,0),-1.2*s); [p.plant(q,m) for q,m in p.feet.items()]   # the thighs hang from Spine, so nothing below Spine1 may turn after this
+    p.turn('Spine1',(0,1,0),2*s); p.turn('Spine1',(1,0,0),-1.1*b); p.turn('Spine2',(1,0,0),-1.3*b)
+    p.turn('L Clavicle',(0,1,0),-5.5*b); p.turn('R Clavicle',(0,1,0),5.5*b); p.turn('Neck',(1,0,0),1.2*b); p.turn('Head',(0,1,0),-.6*s); p.turn('Head',(0,0,1),3*s)
 def pose(p,kind,t=0):
-    """kind: stand or walk; t runs 0..1 round the loop."""
-    x=p.sex; p.reachx=(.30 if x=='m' else .27)-getattr(p,'near',0)
-    if kind=='walk':
-        p.action(('f_walk_slow_01' if getattr(p,'slow',0) else 'f_walk_neutral_01') if x=='f' else 'm_walk_neutral_01',t)
-        if getattr(p,'lamp',0): carry(p,.012*math.cos(TAU*t*2))
+    """kind: stand (portraits), idle, walk, or settle0 / settle1 (coming to rest from phase 0 / .5 of the walk); t runs 0..1 round the loop."""
+    x=p.sex; p.reachx=(.30 if x=='m' else .27)-getattr(p,'near',0); p.off=Vector(); p.swing=(0,0); lamp=getattr(p,'lamp',0)
+    if kind.startswith('settle'):
+        # The passing step is the nearest to standing: the free foot comes down beside the other, the knees give, the body and the lantern run on a little.
+        pose(p,'walk',int(kind[-1])/2); sw=p.swing; A={b.name:b.matrix_basis.decompose() for b in p.arm.pose.bones}; FA={q:p.world(f'{q} Foot') for q in 'LR'}
+        pose(p,'idle',0); FB={q:p.world(f'{q} Foot') for q in 'LR'}; k=np.interp
+        w,foot,dip,lean,lag=[float(k(t,(0,.25,.5,.75,1),r)) for r in((0,.30,.64,.90,1),(0,.62,1,1,1),(0,-.012,-.024,-.009,0),(0,1.6,2.6,.4,0),(0,-7,-10,-3,0))]
+        for b in p.arm.pose.bones:
+            l,q,c=A[b.name]; l2,q2,c2=b.matrix_basis.decompose(); b.matrix_basis=Matrix.LocRotScale(l.lerp(l2,w),q.slerp(q2,w),c)
+        bpy.context.view_layer.update(); p.hips(Vector((0,0,dip)),{q:Matrix.Translation(FA[q].to_translation().lerp(FB[q].to_translation(),foot))@FA[q].to_quaternion().slerp(FB[q].to_quaternion(),foot).to_matrix().to_4x4() for q in 'LR'})
+        p.turn('Spine1',(1,0,0),lean); p.turn('Neck',(1,0,0),-lean*.6); p.swing=(sw[0]*(1-w)+lag,sw[1]*(1-w)); on=t>.6
+    elif kind=='walk':
+        if lamp: shoulder(p)
+        p.action(walk_name(p),t); on=False
+        if lamp:                              # the lantern arm rides on the shoulder and swings a little against the left leg; the lantern lags behind the hand
+            a=TAU*(t-(.67 if x=='m' else .17)); p.off=(p.at('L UpperArm')-p.mid)*.85+Vector((0,.028*math.cos(a),.004*math.cos(2*a))); p.swing=(-9*math.cos(a-2.1),3.5*math.cos(a-1.2)); carry(p)
     else:
-        p.action(x+'_idle_breathe_01',t); p.stand(t)
-        if getattr(p,'lamp',0): carry(p,.003*math.sin(TAU*t))
-    p.face(EyeSquintLeft=.18,EyeSquintRight=.18,EyeBlinkLeft=.06,EyeBlinkRight=.06); books(p,kind=='stand'); hang(p); bpy.context.view_layer.update()
+        p.action(x+'_idle_breathe_01',t); on=True
+        if kind=='idle': p.feet={q:p.world(f'{q} Foot') for q in 'LR'}; breathe(p,t); p.swing=(1.2*math.sin(TAU*t-1),2.2*math.cos(TAU*t))
+        p.stand(t)
+        if lamp: carry(p,.003*math.sin(TAU*t) if kind=='stand' else 0)
+    p.face(EyeSquintLeft=.18,EyeSquintRight=.18,EyeBlinkLeft=.06,EyeBlinkRight=.06); books(p,on); hang(p); bpy.context.view_layer.update()
 MOODS={'calm':{},'guarded':dict(BrowDownLeft=.45,BrowDownRight=.35,EyeSquintLeft=.5,EyeSquintRight=.5,MouthPressLeft=.55,MouthPressRight=.55,MouthDimpleLeft=.15,EyeLookOutRight=.22,EyeLookInLeft=.22),
  'shaken':dict(BrowInnerUp=1.,BrowOuterUpLeft=.15,EyeWideLeft=.45,EyeWideRight=.45,MouthStretchLeft=.25,MouthStretchRight=.25,MouthFrownLeft=.45,MouthFrownRight=.45,JawOpen=.07,EyeLookDownLeft=.15,EyeLookDownRight=.15),
  'angry':dict(BrowDownLeft=1.,BrowDownRight=1.,EyeSquintLeft=.55,EyeSquintRight=.55,EyeWideLeft=.3,EyeWideRight=.3,NoseSneerLeft=.55,NoseSneerRight=.55,MouthFrownLeft=.45,MouthFrownRight=.45,MouthUpperUpLeft=.2,MouthUpperUpRight=.2,JawForward=.3)}

@@ -146,9 +146,19 @@ class Person:
     def reach(s,side,target,elbow):
         """Put a wrist somewhere, with the elbow pointing towards `elbow` (a direction)."""
         U,F,H=f'{side} UpperArm',f'{side} Forearm',f'{side} Hand'; S=s.at(U); a=(s.at(F)-S).length; b=(s.at(H)-s.at(F)).length
-        d=Vector(target)-S; L=min(d.length,(a+b)*.995); d.normalize(); x=(a*a-b*b+L*L)/(2*L); h=math.sqrt(max(0,a*a-x*x))
+        d=Vector(target)+getattr(s,'off',Vector())-S; L=min(d.length,(a+b)*.995); d.normalize(); x=(a*a-b*b+L*L)/(2*L); h=math.sqrt(max(0,a*a-x*x))
         e=Vector(elbow); e=(e-d*e.dot(d)).normalized(); E=S+d*x+e*h; T=S+d*L
         s.spin(U,(s.at(F)-S).rotation_difference(E-S)); s.spin(F,(s.at(H)-s.at(F)).rotation_difference(T-s.at(F)))
+    def plant(s,side,foot):
+        """Put a foot back where it was (a world matrix) after the hips have moved, bending the knee."""
+        U,F,H=f'{side} Thigh',f'{side} Calf',f'{side} Foot'; S,K=s.at(U),s.at(F); a=(K-S).length; b=(s.at(H)-K).length; d=foot.to_translation()-S; L=min(d.length,(a+b)*.9995); d.normalize()
+        x=(a*a-b*b+L*L)/(2*L); h=math.sqrt(max(0,a*a-x*x)); e=K-S+Vector((0,-.02,0)); e=(e-d*e.dot(d)).normalized(); E=S+d*x+e*h; T=S+d*L
+        s.spin(U,(K-S).rotation_difference(E-S)); s.spin(F,(s.at(H)-s.at(F)).rotation_difference(T-s.at(F))); q=(s.arm.matrix_world@s.B(H).matrix).to_quaternion(); s.spin(H,foot.to_quaternion()@q.inverted())
+    def world(s,b): return s.arm.matrix_world@s.B(b).matrix
+    def hips(s,by,feet=None):
+        """Move the hips; the feet stay on the floor."""
+        feet=feet or {q:s.world(f'{q} Foot') for q in 'LR'}; b=s.B('Pelvis'); W=s.arm.matrix_world; b.matrix=W.inverted()@Matrix.Translation(by)@W@b.matrix; bpy.context.view_layer.update()
+        for q in 'LR': s.plant(q,feet[q])
     def hand(s,side,fingers,palm=None):
         """Aim the hand: fingers along one direction, palm facing another."""
         H=f'{side} Hand'; tip=lambda: (s.at(f'{side} Finger2')-s.at(H)).normalized(); s.spin(H,tip().rotation_difference(Vector(fingers).normalized()))

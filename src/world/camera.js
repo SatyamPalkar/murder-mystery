@@ -2,7 +2,11 @@
 import { WORLD_W, WORLD_H } from './rooms.js';
 import { Covers, covered } from './frame.js';
 
-const INWARD = .16;
+const INWARD = .16;         // on coming into a room the view leans this much towards its middle
+const LITTLE = 170;         // room pixels: with less than this out of view, the view just drifts across it as the detective crosses the room
+const DEAD = [60, 40], DEAD_CALM = 90; // room pixels the detective may stray before the view goes along
+const AHEAD = 90, AHEAD_AFTER = .4;    // how far the view looks ahead, once somebody has walked one way for so many seconds
+const SPRING = .22;         // seconds
 const WIDE = .62, FURTHEST = .5, CLOSEST = 1.9; // CSS pixels to a room pixel: people are easy to see from WIDE on, and a player may go from FURTHEST to CLOSEST
 const UPRIGHT = .74;        // how much of an upright screen's height the room takes
 const LEAN = 1.45, LEAN_CALM = 1.15;
@@ -21,7 +25,7 @@ function* gaps(boxes, w, h, least) {
 
 export class Lens {
   constructor(scene) {
-    this.cam = scene.cameras.main; this.x = WORLD_W / 2; this.y = WORLD_H / 2; this.lead = { x: 0, y: 0 }; this.push = 1; this.now = 1; this.ratio = 1; this.focus = null; this.tremble = 0; this.calm = false;
+    this.cam = scene.cameras.main; this.x = WORLD_W / 2; this.y = WORLD_H / 2; this.anchor = null; this.ahead = [0, 0]; this.oneWay = [0, 0]; this.speed = { x: 0, y: 0 }; this.push = 1; this.now = 1; this.ratio = 1; this.focus = null; this.tremble = 0; this.calm = false;
     this.wish = 1; this.hurry = 0; // how much nearer than usual the player wants the view, and for how long it follows their fingers
     this.glance = null; this.linger = 0;
     this.exit = null;             // a doorway at the bottom of the room: where people stand before it, and its lower edge
@@ -70,7 +74,7 @@ export class Lens {
   skipGlance() { this.glance = null; this.linger = 0; }
 
   shake(k) { if (!this.calm) this.tremble = Math.max(this.tremble, k); }
-  snap(target) { this.lead.x = this.lead.y = 0; this.linger = 0; this.past.x = this.past.y = 0; this.update(0, target, true); }
+  snap(target) { this.anchor = null; this.ahead = [0, 0]; this.linger = 0; this.past.x = this.past.y = 0; this.update(0, target, true); }
 
   /** Read the open panel again, and move only if it now covers what is being shown. */
   reframe() {
@@ -107,20 +111,40 @@ export class Lens {
   #inside(v, half, size, past = 0, below = 0, above = 0) { let low = half - above, high = size + below - half; if (low > high) low = high = (low + high) / 2; return between(v, low - past, high + past); }
   #outside() { const hw = this.w / this.zoom / 2, hh = this.h / this.zoom / 2; return { x: Math.abs(this.x - this.#inside(this.x, hw, WORLD_W)), y: Math.abs(this.y - this.#inside(this.y, hh, WORLD_H)) }; }
 
+  /** Where the view belongs while somebody walks about. It stays where it is until they come near its edge, and once they stop. */
+  #follow(dt, target, hw, hh, below, above) {
+    const at = [target.x, target.y - 60], size = [WORLD_W, WORLD_H], v = [target.vx, target.vy / .78], limits = [[hw, WORLD_W - hw], [hh - above, WORLD_H + below - hh]];
+    this.anchor ||= [at[0] + (WORLD_W / 2 - at[0]) * INWARD, at[1] + (WORLD_H / 2 - at[1]) * INWARD * 1.4];
+    const out = at.map((p, i) => {
+      const [low, high] = limits[i];
+      if (high - low < LITTLE) return this.anchor[i] = high < low ? (low + high) / 2 : low + (high - low) * between(p / size[i] * 2 - .5, 0, 1); // all the way over by a quarter of the room from the wall
+      const way = target.walking && Math.abs(v[i]) > 45 ? Math.sign(v[i]) : 0;
+      this.oneWay[i] = way && way === Math.sign(this.oneWay[i] || way) ? this.oneWay[i] + way * dt : 0;
+      if (Math.abs(this.oneWay[i]) > AHEAD_AFTER && !this.calm) this.ahead[i] += (way * AHEAD - this.ahead[i]) * (1 - Math.exp(-dt * 3));
+      const free = this.calm ? DEAD_CALM : DEAD[i] * (1 - Math.abs(this.ahead[i]) / AHEAD), seen = p + this.ahead[i];
+      return this.anchor[i] = between(between(this.anchor[i], seen - free, seen + free), low, high);
+    });
+    return { x: out[0], y: out[1] };
+  }
+  /** A critically damped spring: it sets off gently, and comes to rest without going past. */
+  #spring(axis, to, dt) {
+    const w = 2 / (SPRING + .5 * this.linger), k = w * dt, e = 1 / (1 + k + .48 * k * k + .235 * k ** 3), off = this[axis] - to, t = (this.speed[axis] + w * off) * dt;
+    this.speed[axis] = (this.speed[axis] - w * t) * e; this[axis] = to + (off + t) * e;
+  }
+
   update(dt, target, snap = false) {
     const ease = k => snap ? 1 : 1 - Math.exp(-dt * k), { focus: f, aim } = this;
-    this.lead.x += (target.vx * .42 - this.lead.x) * ease(1.6); this.lead.y += (target.vy * .36 - this.lead.y) * ease(1.6);
     this.hurry = Math.max(0, this.hurry - dt);
     this.now += ((aim ? aim.zoom : f ? Math.max(this.cover, this.near * this.push) : this.wanted) - this.now) * ease(this.hurry && !f ? 16 : 2.6);
     const zoom = this.now, hw = this.w / zoom / 2, hh = this.h / zoom / 2, unit = f ? 0 : this.ratio / zoom, below = this.foot * unit, above = this.head * unit;
     if (!f && this.glance) { if ((this.glance.left -= dt) < 0) { this.glance = null; this.linger = 1; } }
     const g = !f && this.glance; this.linger *= Math.exp(-dt * .9);
-    // Near a wall the view leans back into the room, where there is something to see.
-    const want = aim || g || (f ? { x: f.x, y: f.y + f.low * this.h / zoom } : { follow: true, x: target.x + (WORLD_W / 2 - target.x) * INWARD + (this.calm ? 0 : this.lead.x), y: target.y - 60 + (WORLD_H / 2 - target.y) * INWARD * 1.4 + (this.calm ? 0 : this.lead.y) });
+    const want = aim || g || (f ? { x: f.x, y: f.y + f.low * this.h / zoom } : { follow: true, ...this.#follow(dt, target, hw, hh, below, above) });
     // Someone standing before a doorway at the bottom sees the doorway, even on a screen too short to show much else.
     if (want.follow && this.exit) { const near = between((target.y - this.exit.y + 110) / 80, 0, 1), low = Math.min(this.exit.edge + below - hh, target.y - 204 + hh); want.y += Math.max(0, low - want.y) * near * near * (3 - 2 * near); }
-    const pace = ease(f ? 3 : 4.2 * (1 - .7 * this.linger)), wantX = aim ? want.x : this.#inside(want.x, hw, WORLD_W), wantY = aim ? want.y : this.#inside(want.y, hh, WORLD_H, 0, below, above);
-    this.x += (wantX - this.x) * pace; this.y += (wantY - this.y) * pace;
+    const wantX = aim ? want.x : this.#inside(want.x, hw, WORLD_W), wantY = aim ? want.y : this.#inside(want.y, hh, WORLD_H, 0, below, above);
+    if (snap || !want.follow) { const k = ease(f ? 3 : 4.2 * (1 - .7 * this.linger)); this.x += (wantX - this.x) * k; this.y += (wantY - this.y) * k; this.speed.x = this.speed.y = 0; }
+    else { this.#spring('x', wantX, dt); this.#spring('y', wantY, dt); }
     if (!aim) { this.past.x *= Math.exp(-dt * 3); this.past.y *= Math.exp(-dt * 3); this.x = this.#inside(this.x, hw, WORLD_W, this.past.x); this.y = this.#inside(this.y, hh, WORLD_H, this.past.y, below, above); }
     this.tremble *= Math.exp(-dt * 3.2); this.time = (this.time || 0) + dt;
     const j = this.tremble * 3.2, sx = Math.sin(this.time * 41) * j, sy = Math.sin(this.time * 53 + 1) * j;

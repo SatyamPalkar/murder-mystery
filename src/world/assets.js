@@ -1,9 +1,11 @@
 // Loads pictures as plain <img> elements: some hosts allow a page its own images but no fetch, so Phaser's loader is not used.
 import { atlas } from '../../art/sprites/atlas.js';
-import { masks } from './masks.js';
+import { masks, pieces } from './masks.js';
 
 const base = new URL('../../art/', import.meta.url).href;
 const jobs = new Map();
+const SMALL = .75; // the size of the lighter sheets of people, for phones: four full pages for each person are more than some can hold
+const small = Math.min(screen.width, screen.height) < 500;
 let asked = 0, done = 0, report = () => {};
 
 export const onProgress = fn => { report = fn; };
@@ -25,20 +27,20 @@ const loaders = {
     const img = await picture(`rooms/${id}.jpg`);
     textures.addImage(`room:${id}`, img);
     // Furniture that people can walk behind is cut out of the painting once, here.
-    masks[id].forEach(([name, , outlines]) => {
-      const xs = outlines.flatMap(p => p.filter((_, i) => i % 2 === 0)), ys = outlines.flatMap(p => p.filter((_, i) => i % 2));
-      const x = Math.min(...xs), y = Math.min(...ys), w = Math.max(...xs) - x, h = Math.max(...ys) - y;
+    masks[id].forEach(piece => {
+      const [name, , outlines] = piece, { box: [x, y, w, h], strips } = pieces(piece);
       const tex = textures.createCanvas(`cut:${id}:${name}`, w, h), g = tex.getContext();
       g.beginPath();
       for (const p of outlines) { for (let i = 0; i < p.length; i += 2) g[i ? 'lineTo' : 'moveTo'](p[i] - x, p[i + 1] - y); g.closePath(); }
-      g.clip(); g.drawImage(img, -x, -y); tex.refresh();
+      g.clip('evenodd'); g.drawImage(img, -x, -y); tex.refresh();
+      strips.forEach(([sx, sw], i) => tex.add(i, 0, sx - x, 0, Math.min(sw + 1, x + w - sx), h)); // each a pixel under the next, so that no seam shows
     });
   },
   async sheet(textures, id) {
-    const { pages, frames } = atlas[id];
-    const images = await Promise.all(Array.from({ length: pages }, (_, i) => picture(`sprites/${id}-${i}.webp`)));
-    const tex = textures.create(`sheet:${id}`, images);
-    for (const [name, [page, x, y, w, h, ox, oy, fw, fh]] of Object.entries(frames)) tex.add(name, page, x, y, w, h).setTrim(fw, fh, ox, oy, w, h);
+    const { pages, frames } = atlas[id], k = small && id !== 'props' ? SMALL : 1;
+    const images = await Promise.all(Array.from({ length: pages }, (_, i) => picture(`sprites/${k < 1 ? 'small/' : ''}${id}-${i}.webp`)));
+    const tex = textures.create(`sheet:${id}`, images); tex.finer = k;
+    for (const [name, [page, ...at]] of Object.entries(frames)) { const [x, y, w, h, ox, oy, fw, fh] = at.map(v => v * k); tex.add(name, page, x, y, w, h).setTrim(fw, fh, ox, oy, w, h); }
   },
 };
 
