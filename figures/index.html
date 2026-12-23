@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Blackmere character figures</title>
+<meta name="claude:search" content="Preview of the human character figures for the murder mystery game Death at Blackmere. Choose one of four detectives, walk them around the candlelit study with a lantern, meet the three guests, and see every figure from the front, side and back. Dark, painted 1930s manor look; a character sheet or sprite preview.">
+<style>
+:root{color-scheme:dark;--bg:#0b141b;--panel:#13212a;--ink:#f3eadb;--dim:#b5bfc2;--gold:#e9c27c;--line:#3a4a50}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 Georgia,"Times New Roman",serif;overflow-x:clip}
+header,.bar,.cast{max-width:1240px;margin:auto;padding-inline:max(16px,3vw)}
+header{padding-block:22px 14px}
+h1{font-weight:400;font-size:clamp(30px,4.4vw,44px);line-height:1.05;margin:0 0 6px}
+h2{font-weight:400;font-size:clamp(26px,3.4vw,36px);line-height:1.1;margin:0}
+p{margin:0;max-width:66ch;color:var(--dim)}
+#view{position:relative;overflow:hidden;background:#05080b;height:min(78vh,62vw,760px);min-height:400px;cursor:pointer;touch-action:manipulation;outline-offset:-3px}
+#room{position:absolute;left:0;top:0;background:url(study.jpg) 0 0/100% 100%}
+#room>svg{position:absolute;overflow:visible;pointer-events:none}
+#dark{position:absolute;inset:0;pointer-events:none;z-index:2000}
+#room b{position:absolute;z-index:2100;transform:translate(-50%,6px);background:#0b141be0;border:1px solid #8d7348;padding:1px 9px;font-size:14px;font-weight:400;white-space:nowrap;pointer-events:none}
+.bar{display:flex;flex-wrap:wrap;gap:8px;padding-block:14px;align-items:center}
+button{font:inherit;font-size:16px;color:var(--ink);background:var(--panel);border:1px solid var(--line);min-height:44px;padding:6px 14px;cursor:pointer}
+button:hover{border-color:var(--gold)}
+button[aria-pressed=true]{background:var(--gold);color:#1a130a;border-color:var(--gold)}
+button:focus-visible,#view:focus-visible{outline:2px solid #fff}
+.cast{padding-block:34px 56px}
+.head{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:end;justify-content:space-between;margin-bottom:18px}
+.head div{display:flex;flex-wrap:wrap;gap:8px}
+#sheet{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:26px 10px}
+figure{margin:0;text-align:center}
+figure svg{width:100%;max-height:330px;display:block;background:radial-gradient(closest-side,#33424a,#0b141b00)}
+figcaption{font-size:20px;line-height:1.2}
+figcaption span{display:block;font-size:15px;line-height:1.4;color:var(--dim);margin-top:4px}
+</style></head><body>
+<header><h1>Blackmere character figures</h1><p>Tap the floor or use the arrow keys to walk around the study. Guests turn to face you when you come close.</p></header>
+<div id="view" tabindex="0" role="application" aria-label="The study. Use the arrow keys to walk."><div id="room"><div id="dark"></div></div></div>
+<div class="bar" id="pick" aria-label="Play as"></div>
+<section class="cast"><div class="head"><h2>The full cast</h2><div id="turn"></div></div><div id="sheet"></div></section>
+<script src="figures.js"></script>
+<script>
+{
+const F = BlackmereFigures, $ = s => document.querySelector(s), W = 1010, H = 622;
+const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const view = $('#view'), room = $('#room'), dark = $('#dark');
+const notes = { ash: 'Trench coat, fedora, red tie', reed: 'Teal coat, cloche hat, auburn bob', third: 'Plum tweed, flat cap, beard', fourth: 'Red cape, beret, long plait', vera: 'The widow, in black silk with gold piping', felix: 'The pianist, in black silk with silver chevrons', iris: 'The secretary, in grey wool with silver buttons' };
+const make = () => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', F.viewBox); return s; };
+const actor = (id, x, y, dir) => { const a = { id, x, y, dir, el: room.appendChild(make()) }; return a; };
+const me = actor('ash', 480, 330, 'front');
+const guests = [actor('vera', 285, 235, 'front'), actor('felix', 745, 265, 'front'), actor('iris', 585, 520, 'front')];
+for (const g of guests) { g.tag = room.appendChild(document.createElement('b')); g.tag.textContent = F.cast[g.id].name; }
+let scale = 1, goal = null, phase = 0, last = 0, moving = false; const keys = new Set();
+const walkable = (x, y) => x > 192 && x < 830 && y > 178 && y < 590 && !(x < 225 && y > 330) && !(x > 705 && y > 400);
+const face = (dx, dy) => Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'front' : 'back');
+function draw(a, walk = 0) {
+  a.el.innerHTML = F.svg(a.id, { view: a.dir, phase, walk });
+}
+function place(a) {
+  const k = (.86 + a.y / H * .3) * scale * .74;
+  a.el.style.cssText = `width:${120 * k}px;height:${194 * k}px;left:${a.x * scale - 60 * k}px;top:${a.y * scale - 182 * k}px;z-index:${Math.round(a.y)}`;
+}
+function layout() {
+  scale = Math.max(view.clientWidth / W, view.clientHeight / H);
+  room.style.width = W * scale + 'px'; room.style.height = H * scale + 'px';
+  for (const g of guests) { place(g); g.tag.style.left = g.x * scale + 'px'; g.tag.style.top = g.y * scale + 'px'; }
+  update();
+}
+function update() {
+  place(me);
+  const cx = Math.min(0, Math.max(view.clientWidth - W * scale, view.clientWidth / 2 - me.x * scale)), cy = Math.min(0, Math.max(view.clientHeight - H * scale, view.clientHeight / 2 - (me.y - 50) * scale));
+  room.style.transform = `translate(${cx}px,${cy}px)`;
+  const lx = me.x + ({ front: 28, right: 28, back: -28, left: -28 }[me.dir]);
+  dark.style.background = `radial-gradient(circle at ${lx * scale}px ${(me.y - 55) * scale}px,#ffc86a1f 0,#ffb84a0d ${110 * scale}px,#04080c24 ${300 * scale}px,#04080c55 ${560 * scale}px)`;
+  for (const g of guests) {
+    const dx = me.x - g.x, dy = me.y - g.y, near = Math.hypot(dx, dy) < 130, dir = near ? face(dx, dy) : 'front';
+    g.tag.hidden = !near;
+    if (dir !== g.dir) { g.dir = dir; draw(g); }
+  }
+}
+function step(t) {
+  requestAnimationFrame(step);
+  if (t - last < 30) return;
+  const dt = Math.min(.06, (t - last) / 1000); last = t;
+  let dx = (keys.has('right') ? 1 : 0) - (keys.has('left') ? 1 : 0), dy = (keys.has('down') ? 1 : 0) - (keys.has('up') ? 1 : 0);
+  if (dx || dy) goal = null; else if (goal) { dx = goal[0] - me.x; dy = goal[1] - me.y; if (Math.hypot(dx, dy) < 5) { goal = null; dx = dy = 0; } }
+  let went = false;
+  if (dx || dy) {
+    const d = Math.hypot(dx, dy), v = 135 * dt;
+    const clear = (x, y) => walkable(x, y) && guests.every(g => Math.hypot(x - g.x, (y - g.y) * 1.6) > 48 || Math.hypot(x - g.x, y - g.y) > Math.hypot(me.x - g.x, me.y - g.y));
+    const nx = me.x + dx / d * v, ny = me.y + dy / d * v;
+    me.dir = face(dx, dy);
+    if (clear(nx, ny)) { me.x = nx; me.y = ny; went = true; } else if (dx && clear(me.x + Math.sign(dx) * v, me.y) && Math.abs(dx) > 5) { me.x += Math.sign(dx) * v; went = true; } else if (dy && clear(me.x, me.y + Math.sign(dy) * v) && Math.abs(dy) > 5) { me.y += Math.sign(dy) * v; went = true; } else goal = null;
+  }
+  if (went) { phase += dt * 8.5; draw(me, still ? 0 : 1); update(); } else if (moving) { draw(me); update(); }
+  moving = went;
+}
+const map = { ArrowUp: 'up', w: 'up', ArrowDown: 'down', s: 'down', ArrowLeft: 'left', a: 'left', ArrowRight: 'right', d: 'right' }, key = e => map[e.key] || map[e.key.toLowerCase()];
+view.addEventListener('keydown', e => { const k = key(e); if (k && !e.metaKey && !e.ctrlKey) { e.preventDefault(); keys.add(k); } });
+addEventListener('keyup', e => keys.delete(key(e)));
+addEventListener('blur', () => keys.clear());
+view.addEventListener('click', e => { const r = room.getBoundingClientRect(); goal = [(e.clientX - r.left) / scale, (e.clientY - r.top) / scale]; });
+$('#pick').innerHTML = ['ash', 'reed', 'third', 'fourth'].map(id => `<button id="as-${id}" data-id="${id}" aria-pressed="${id === 'ash'}">${F.cast[id].name}</button>`).join('');
+$('#pick').addEventListener('click', e => { const id = e.target.dataset.id; if (!id) return; me.id = id; draw(me); for (const b of $('#pick').children) b.setAttribute('aria-pressed', b === e.target); view.focus({ preventScroll: true }); });
+const sheet = $('#sheet'); let sheetView = 'front', pacing = !still;
+sheet.innerHTML = Object.keys(F.cast).map(id => `<figure><svg viewBox="${F.viewBox}" role="img" aria-label="${F.cast[id].name}"></svg><figcaption>${F.cast[id].name}<span>${notes[id]}</span></figcaption></figure>`).join('');
+const drawSheet = p => Object.keys(F.cast).forEach((id, i) => { sheet.children[i].firstChild.innerHTML = F.svg(id, { view: sheetView, phase: p, walk: pacing ? 1 : 0 }); });
+$('#turn').innerHTML = [['front', 'Front'], ['right', 'Side'], ['back', 'Back']].map(([v, n]) => `<button id="v-${v}" data-v="${v}" aria-pressed="${v === 'front'}">${n}</button>`).join('') + `<button id="pace" aria-pressed="${pacing}">Walking</button>`;
+$('#turn').addEventListener('click', e => { const v = e.target.dataset.v; if (v) { sheetView = v; for (const b of $('#turn').querySelectorAll('[data-v]')) b.setAttribute('aria-pressed', b === e.target); } else if (e.target.id === 'pace') { pacing = !pacing; e.target.setAttribute('aria-pressed', pacing); } drawSheet(0); });
+let seen = false; const seer = new IntersectionObserver(a => { seen = a[0].isIntersecting; }); seer.observe(sheet);
+setInterval(() => { if (pacing && seen) drawSheet(performance.now() / 1000 * 6.5); }, 50);
+drawSheet(0); draw(me); guests.forEach(g => draw(g));
+const sizer = new ResizeObserver(layout); sizer.observe(view); layout(); requestAnimationFrame(step);
+}
+</script></body></html>
