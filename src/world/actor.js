@@ -7,7 +7,7 @@ const CADENCE = 2.1;            // walk cycles a second at full speed
 const PAINT = 0xeee4da;          // takes the edge off clean colours so that people sit in the painting
 const IDLE_SECONDS = 4.6;
 const TURN = .07;               // seconds spent side-on when somebody turns right round
-const LAMP = { front: [30, 78], back: [-30, 78], left: [-13, 78], right: [10, 80] };   // the lantern, in figure units from the feet
+const LAMP = { front: [28, 61], back: [-28, 70], left: [-17, 59], right: [17, 72] };   // the lantern, in figure units from the feet
 const OPPOSITE = { front: 'back', back: 'front', left: 'right', right: 'left' };
 
 export const depthScale = y => .93 + .14 * Math.max(0, Math.min(1, (y - 100) / 850));

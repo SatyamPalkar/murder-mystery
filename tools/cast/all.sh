@@ -1,0 +1,3 @@
+#!/bin/bash
+# all.sh faces.py|sprites.py id...
+s=$1; shift; for i in "$@"; do t=$SECONDS; HAIR=$([ $s = faces.py ] && echo 1 || echo .25) THREADS=2 ../env/bin/python $s $i $([ $s = faces.py ] && echo big) > log-$s-$i.txt 2>&1; echo "$s $i exit $? $((SECONDS-t))s" >> all.log; done

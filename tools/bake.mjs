@@ -1,21 +1,15 @@
-// Offline bake of figures/figures.js into the pictures the game loads. Run after the figures change:
-//   node tools/bake.mjs             bakes everything, four jobs at a time (about half a minute)
-//   node tools/bake.mjs figure ash  bakes one job (figure <id> | portraits <id> | props)
+// Offline bake of the props drawn in figures/figures.js into art/sprites/props-0.webp. Run after a prop changes:
+//   node tools/bake.mjs
+//   python tools/cast/pack.py - . atlas     writes atlas.js again (the people come from tools/cast, not from here)
 // Needs playwright-core (PLAYWRIGHT=/path/to/node_modules/playwright-core/index.mjs) and Chrome (CHROME=/path).
-import { spawn } from 'node:child_process';
-import { readFileSync, writeFileSync, mkdirSync, readdirSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-const SPRITES = join(ROOT, 'art/sprites'), PORTRAITS = join(ROOT, 'art/portraits');
+const SPRITES = join(ROOT, 'art/sprites');
 const PLAYWRIGHT = process.env.PLAYWRIGHT || '/home/user/tools/node_modules/playwright-core/index.mjs';
 const CHROME = process.env.CHROME || '/usr/bin/google-chrome';
-const PEOPLE = ['ash', 'reed', 'third', 'fourth', 'vera', 'felix', 'iris'];
-const MOODS = ['calm', 'guarded', 'shaken', 'angry'];
-const SCALE = 2.25;          // sheet pixels per figure unit: twice the size on screen at zoom 1
-const WALK = 12, IDLE = 12, IDLE_SIDE = 8;
-const JOBS = 4;
 
 // ---- runs inside the page ----------------------------------------------------------------------
 const inPage = () => {
@@ -58,27 +52,6 @@ const inPage = () => {
     return { frames, pages: out };
   };
 
-  window.bakeFigure = async (id, S, WALK, IDLE, IDLE_SIDE) => {
-    const F = BlackmereFigures, w = Math.round(120 * S), h = Math.round(194 * S), items = [], TAU = Math.PI * 2;
-    const draw = o => paint(F.svg(id, o), F.viewBox, w, h), add = (name, canvas, box) => items.push({ name, canvas, box: box || bounds(canvas, (d, i) => d[i + 3] > 3) });
-    for (const view of ['front', 'back', 'left', 'right']) {
-      for (let i = 0; i < WALK; i++) add(`${view}-walk-${i}`, await draw({ view, phase: i / WALK * TAU, walk: 1, idle: 0 }));
-      const n = view === 'front' ? IDLE : IDLE_SIDE;
-      for (let i = 0; i < n; i++) {
-        const o = { view, phase: 0, walk: 0, idle: i / n * TAU }, open = await draw(o); add(`${view}-idle-${i}`, open);
-        if (view !== 'front') continue;
-        // A blink is only the patch of face that changes, laid over the frame it belongs to.
-        const shut = await draw({ ...o, blink: 1 }), a = open.getContext('2d').getImageData(0, 0, w, h).data;
-        add(`blink-${i}`, shut, bounds(shut, (d, k) => Math.abs(d[k] - a[k]) + Math.abs(d[k + 1] - a[k + 1]) + Math.abs(d[k + 2] - a[k + 2]) > 6));
-      }
-    }
-    return { ...await pack(items, .9), pace: F.pace(id) };
-  };
-  window.bakePortrait = async (id, expr) => {
-    const out = [];
-    for (const o of [{}, { talk: 1 }, { blink: 1 }]) out.push(await webp(await paint(BlackmereFigures.portrait(id, { expr, ...o }), '0 0 400 480', 600, 720), .86));
-    return out;
-  };
   window.bakeProps = async S => {
     const items = [], size = {};
     for (const name of BlackmereFigures.props) {
@@ -89,42 +62,13 @@ const inPage = () => {
   };
 };
 
-async function bake([kind, id]) {
-  const { chromium } = await import(PLAYWRIGHT);
-  const browser = await chromium.launch({ executablePath: CHROME, args: ['--no-sandbox'] });
-  try {
-    const page = await browser.newPage();
-    await page.addScriptTag({ content: readFileSync(join(ROOT, 'figures/figures.js'), 'utf8') + ';window.BlackmereFigures=BlackmereFigures;' });
-    await page.evaluate(inPage);
-    const save = (path, b64) => writeFileSync(path, Buffer.from(b64, 'base64'));
-    if (kind === 'portraits') {
-      for (const expr of MOODS) (await page.evaluate(([i, e]) => bakePortrait(i, e), [id, expr])).forEach((b, n) => save(join(PORTRAITS, `${id}-${expr}-${n}.webp`), b));
-      return;
-    }
-    const { pages, ...data } = kind === 'props'
-      ? await page.evaluate(s => bakeProps(s), 2)
-      : await page.evaluate(a => bakeFigure(...a), [id, SCALE, WALK, IDLE, IDLE_SIDE]);
-    const name = kind === 'props' ? 'props' : id;
-    pages.forEach((b, n) => save(join(SPRITES, `${name}-${n}.webp`), b));
-    writeFileSync(join(SPRITES, `${name}.json`), JSON.stringify({ pages: pages.length, ...data }));
-  } finally { await browser.close(); }
-}
-
-// The page may not be allowed to fetch JSON, so the sheets' frame tables are gathered into one module.
-function writeIndex() {
-  const all = {};
-  for (const f of readdirSync(SPRITES).filter(f => f.endsWith('.json')).sort()) all[f.slice(0, -5)] = JSON.parse(readFileSync(join(SPRITES, f), 'utf8'));
-  writeFileSync(join(SPRITES, 'atlas.js'), `// Written by tools/bake.mjs. frames: name -> [page, x, y, w, h, offsetX, offsetY, fullW, fullH]\nexport const SCALE = ${SCALE}, WALK = ${WALK}, IDLE = ${IDLE}, IDLE_SIDE = ${IDLE_SIDE};\nexport const atlas = ${JSON.stringify(all)};\n`);
-}
-
-if (process.argv[2]) { await bake(process.argv.slice(2)); if (!process.env.BAKE_ALL) writeIndex(); } else {
-  mkdirSync(SPRITES, { recursive: true }); mkdirSync(PORTRAITS, { recursive: true });
-  const queue = [...PEOPLE.map(p => ['portraits', p]), ...PEOPLE.map(p => ['figure', p]), ['props']];
-  const worker = async () => {
-    for (let job; (job = queue.shift());) {
-      const t = Date.now(), code = await new Promise(r => spawn(process.execPath, [fileURLToPath(import.meta.url), ...job], { stdio: 'inherit', env: { ...process.env, BAKE_ALL: '1' } }).on('exit', r));
-      console.log(`${job.join(' ')}: ${code ? 'FAILED' : 'done'} in ${((Date.now() - t) / 1000).toFixed(1)} s`); if (code) process.exitCode = 1;
-    }
-  };
-  await Promise.all(Array.from({ length: JOBS }, worker)); writeIndex();
-}
+const { chromium } = await import(PLAYWRIGHT);
+const browser = await chromium.launch({ executablePath: CHROME, args: ['--no-sandbox'] });
+try {
+  const page = await browser.newPage();
+  await page.addScriptTag({ content: readFileSync(join(ROOT, 'figures/figures.js'), 'utf8') + ';window.BlackmereFigures=BlackmereFigures;' });
+  await page.evaluate(inPage);
+  const { pages, ...data } = await page.evaluate(s => bakeProps(s), 2);
+  pages.forEach((b, n) => writeFileSync(join(SPRITES, `props-${n}.webp`), Buffer.from(b, 'base64')));
+  writeFileSync(join(SPRITES, 'props.json'), JSON.stringify({ pages: pages.length, ...data }));
+} finally { await browser.close(); }

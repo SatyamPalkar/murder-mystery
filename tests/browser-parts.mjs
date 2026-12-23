@@ -165,8 +165,13 @@ export const parts = {
       assert.ok(frames.size >= 2);
     });
     await t.check('Clicking finishes a line that is still being typed', async () => {
+      const line = () => t.view.evaluate(() => ({ left: document.querySelector('.untyped')?.textContent.length || 0, text: document.querySelector('.stage-text .sr-only')?.textContent }));
+      // The line from the check above may be typed already, and a click then rightly moves on. So wait for one with plenty left to type.
+      if ((await line()).left < 25) { const old = (await line()).text; while ((await line()).text === old) { await t.view.locator('.stage-box').click(); await t.page.waitForTimeout(120); } }
+      const before = await line(); assert.ok(before.left > 0);
       await t.view.locator('.stage-box').click();
-      await t.view.waitForFunction(() => !document.querySelector('.untyped')?.textContent);
+      await t.view.waitForFunction(() => !document.querySelector('.untyped')?.textContent, null, { timeout: 1000 });
+      assert.equal((await line()).text, before.text);
     });
     await t.check('Asking about the recital offers the cough to work out', async () => {
       await t.game(g => g.setSettings({ textSpeed: 'instant' }));
