@@ -741,6 +741,54 @@ await all(tapOn(t), tapOn(b));
     await t.check('If the browser refuses to save, the game says so and still plays', async () => { await t.open('desktop', { blockStorage: true }); await t.sees(/keep the page open/); await t.press('New case'); await t.press(/^Ash/); await t.press('Begin alone'); await throughOpening(t, 1); });
   } },
 
+  moving: { group: 'How people move', async play(t) {
+    // The clock is worked by hand here, sixty steps to a second, so that a slow test machine sees the same walk as a fast one.
+    const take = () => t.view.evaluate(() => {
+      const s = __game.world.scene; s.lens.skipGlance(); s.game.loop.stop(); let now = s.time.now;
+      window.tick = (n, until) => { const seen = []; for (let i = 0; i < n; i++) { now += 1000 / 60; s.game.step(now, 1000 / 60); const p = s.player; if (!p) break;
+        seen.push({ gait: p.gait, view: p.view, frame: p.body.frame.name, phase: p.phase, step: p.stepped, x: p.x, y: p.y, cam: s.lens.x, all: s.party.map(id => { const a = s.actors.get(id); return [a.x, a.y]; }) }); if (until?.(s, i)) break; } return seen; };
+      window.walk = (dx, dy, n) => { s.goTowards(null, s.player.x + dx, s.player.y + dy); return tick(n); };
+      window.keys = (x, y) => { s.input2.direction = () => [x, y]; };
+      tick(200);
+    });
+    await t.open('phone', start('study')); await carryOn(t); await take();
+    await t.check('A walk begins on the first frame, and ends with the feet together on the place that was tapped', async () => {
+      const seen = await t.view.evaluate(() => { const { x, y } = __game.world.scene.player, path = [walk(-300, 0, 240), walk(170, 20, 160)]; return { x, y, path }; });
+      for (const walk of seen.path) {
+        assert.equal(walk[0].gait, 'walk'); assert.equal(walk.at(-1).gait, 'stand');
+        const settle = walk.findIndex(f => f.gait === 'settle'); assert.ok(settle > 0 && walk.slice(settle, settle + 9).every(f => f.gait === 'settle')); // the weight comes to rest
+        const last = Number(walk[settle - 1].frame.split('-').pop()) % 8; assert.ok([7, 0].includes(last), `the feet were at ${walk[settle - 1].frame}`);
+      }
+      const end = seen.path[0].at(-1); assert.ok(Math.hypot(end.x - (seen.x - 300), end.y - seen.y) < 12, `${end.x} ${end.y}`);
+    });
+    await t.check('Each footstep is heard as a foot lands', async () => {
+      const seen = await t.view.evaluate(() => walk(-280, 0, 220)), steps = seen.filter(f => f.step && f.gait === 'walk');
+      assert.ok(steps.length >= 3); for (const f of steps) assert.ok(Math.abs(f.phase % .5 - .25) < .06, `phase ${f.phase}`);
+    });
+    await t.check('A person turning round passes through the views between, by way of their face', async () => {
+      const views = await t.view.evaluate(() => { keys(-1, 0); tick(60); keys(1, 0); const seen = tick(30).map(f => f.view); keys(0, 0); tick(60); return seen.filter((v, i) => v !== seen[i - 1]); });
+      assert.deepEqual(views.at(-1), 'right'); assert.ok(['front-left', 'front', 'front-right'].every(v => views.includes(v)), views.join());
+    });
+    await t.check('Once the detective has stopped, the view stops too, and stays there', async () => {
+      const seen = await t.view.evaluate(() => { keys(-1, 0); tick(70); keys(0, 0); return tick(180); });
+      assert.ok(Math.abs(seen[50].cam - seen[179].cam) < 3, `${seen[50].cam} ${seen[179].cam}`);
+    });
+    await t.open('desktop', { save: saved(4, { room: 'hall' }) }); await carryOn(t); await take();
+    await t.check('Four detectives walk as a loose group: nobody jumps, and nobody stands inside another', async () => {
+      let before = null;
+      for (const [x, y] of [[300, 330], [1200, 330], [300, 650]]) {
+        const seen = await t.view.evaluate(([x, y]) => { const { player: p } = __game.world.scene; return walk(x - p.x, y - p.y, 420); }, [x, y]);
+        for (const f of seen) { before?.forEach((b, i) => assert.ok(Math.hypot(f.all[i][0] - b[0], f.all[i][1] - b[1]) < 12, `number ${i + 1} jumped`)); before = f.all; }
+        before.forEach((a, i) => before.slice(i + 1).forEach(b => assert.ok(Math.abs(a[0] - b[0]) > 45 || Math.abs(a[1] - b[1]) > 30, `${a} and ${b}`)));
+      }
+    });
+    await t.check('The detective turns to a thing, and only then does the panel open', async () => {
+      const seen = await t.view.evaluate(() => { const s = __game.world.scene, { at, stand } = s.room.clues.hall_clock; s.goTowards({ kind: 'clue', id: 'hall_clock' }, ...at); const seen = tick(700, () => !s.controls), { player: p } = s; return { n: seen.length, last: seen.slice(-40).map(f => f.gait), near: Math.hypot(p.x - stand[0], p.y - stand[1]), view: p.view }; });
+      assert.ok(seen.n < 700, 'it never opened'); assert.ok(seen.near < 12); assert.ok(seen.view.startsWith('back'), seen.view);
+      const rest = seen.last.length - seen.last.lastIndexOf('finish'); assert.ok(rest <= 30, `it waited ${rest} frames`);
+    });
+  } },
+
   view: { group: 'How much of the room you see', async play(t) {
     const seen = () => t.view.evaluate(() => { const { lens: { view: v }, player: p } = __game.world.scene; return { width: v.w / 1512, zoom: 1 / v.unit, tall: (p.box[3] - p.box[1]) / v.unit }; });
     const settled = async () => { for (let last = 0, now; (now = (await seen()).zoom) && Math.abs(now - last) > .001; last = now) await t.page.waitForTimeout(400); return seen(); };

@@ -181,9 +181,9 @@ function sendSoon() {
   }, SEND_MS);
 }
 
-function cleanPlace({ room, x, y, view }) {
+function cleanPlace({ room, x, y, view, go }) {
   return game.roomInfo(room) && Number.isFinite(x) && Number.isFinite(y) && /^((front|back)(-left|-right)?|left|right)$/.test(view)
-    ? { room, x: Math.max(0, Math.min(1512, x)), y: Math.max(0, Math.min(1008, y)), view } : null;
+    ? { room, x: Math.max(0, Math.min(1512, x)), y: Math.max(0, Math.min(1008, y)), view, go: go === true } : null;
 }
 function moved(seat, at, from = null) {
   places.set(seat, at);

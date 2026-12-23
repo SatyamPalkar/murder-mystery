@@ -19,7 +19,7 @@ export function input(scene) {
     if (!scene.controls || elsewhere(e)) return;
     if (e.repeat && scene.lens.glance && KEYS[e.code]) { e.preventDefault(); return; } // a key still held from the last room does not cut the first look short
     if (e.key === '+' || e.key === '=' || e.key === '-') { e.preventDefault(); zoom(e.key === '-' ? 1 / STEP : STEP); return; }
-    if (KEYS[e.code]) { down.add(e.code); e.preventDefault(); } else if (USE.has(e.code) && !e.repeat) { e.preventDefault(); scene.interact(); }
+    if (KEYS[e.code]) { if (!e.repeat || !scene.intent) down.add(e.code); e.preventDefault(); } else if (USE.has(e.code) && !e.repeat) { e.preventDefault(); scene.interact(); }
   });
   window.addEventListener('keyup', e => { shift = e.shiftKey; down.delete(e.code); });
   window.addEventListener('blur', () => down.clear());

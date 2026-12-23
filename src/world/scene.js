@@ -24,6 +24,7 @@ const LOOK = 1.7, LOOK_CALM = .8;   // seconds spent on a room's key object on a
 const LOOK_AGAIN = 160; // ms between readings of what the screens cover
 const PLACES = [78, 140, 200], ASIDE = 26, SET_OFF = .15; // companions: how far behind, how far to the side, and seconds after one another
 const ROOM_EACH = [56, 56];     // how far apart people come to rest, across and in depth
+const LEAVE_BE = 90;            // room pixels the leader may go before they follow
 const WALK_IN = 56;             // room pixels walked while a new room fades in
 const TURN_AWAY = 1200;         // ms before the door just come in by is offered again
 const TOUCH_WAIT = 50;          // ms before feet follow a finger, which may turn out to be the first of two
@@ -240,7 +241,7 @@ export class WorldScene extends window.Phaser.Scene {
       const [fx, fy] = FORWARD[this.room.doors[target.id].face]; this.leaving = [-fx, -fy];
       this.enter(target.id, this.roomId).catch(this.recover); return;
     }
-    p.halt();
+    p.halt(); this.input2.clear(); // keys still held do not walk off again
     if (target.kind === 'guest') { const a = this.actors.get(target.id); if (!a) return; a.halt(); p.look(a.x, a.y); }
     else { const c = this.room.clues[target.id]; p.look(c.at[0], c.at[1] + 40); }
     this.intent = { target, wait, left: PANEL_BY, since: 0 };
@@ -356,17 +357,19 @@ export class WorldScene extends window.Phaser.Scene {
       const a = this.actors.get(id);
       if (a.path) a.update(dt, ...a.steer(), glide); // on the way in from the door
       else {
-        if (p.walking) { a.rest = null; a.after = (a.after || 0) + dt; } else a.after = 0;
+        // A step or two to and fro by the leader sets nobody else in motion.
+        if (p.walking && a.rest && Math.hypot(p.x - a.from.x, p.y - a.from.y) < LEAVE_BE) a.after = 0;
+        else if (p.walking) { a.rest = null; a.after = (a.after || 0) + dt; } else a.after = 0;
         const goal = a.rest || this.#place(i), away = Math.hypot(goal.x - a.x, goal.y - a.y), close = Math.abs(p.x - a.x) < ROOM_EACH[0] && Math.abs(p.y - a.y) < ROOM_EACH[1];
-        if (!p.walking && !a.rest) a.rest = this.#clearSpot(a, i, resting);
+        if (!p.walking && (!a.rest || Math.abs(p.x - a.rest.x) < ROOM_EACH[0] && Math.abs(p.y - a.rest.y) < ROOM_EACH[1])) { a.rest = this.#clearSpot(a, i, resting); a.from = { x: p.x, y: p.y }; }
         // A leader who comes back is given way to.
         if (p.walking && close && !a.walking && !a.asideTo) { const n = Math.hypot(p.vx, p.vy) || 1; a.asideTo = [40, -40, 64, -64].map(k => ({ x: a.x - p.vy / n * k, y: a.y + p.vx / n * k })).find(q => this.nav.clear(a, q)); }
-        const to = a.asideTo || goal, off = Math.hypot(to.x - a.x, to.y - a.y), rests = Boolean(a.asideTo || !p.walking);
+        const to = a.asideTo || goal, off = Math.hypot(to.x - a.x, to.y - a.y), rests = Boolean(a.asideTo || a.rest || !p.walking);
         const go = a.walking || (rests ? off > 5 : away > 34 && a.after > SET_OFF * (i + 1));
         a.led = Math.max(150, p.speed); const was = { x: a.x, y: a.y };
         a.update(dt, ...(go ? a.chase(this.nav.lead(a, to), to, rests ? 1 : between(off / 24, .3, 1.25), rests) : [0, 0]), a.held > .4 ? glide : move);
         a.held = go && a.walking && Math.hypot(a.x - was.x, a.y - was.y) < .3 ? (a.held || 0) + dt : Math.max(0, (a.held || 0) - dt * .5);
-        if (a.asideTo && (off < 6 || !a.walking && a.since > .3)) a.asideTo = null;
+        if (a.asideTo && (off < 6 || !a.walking && a.since > .3)) { a.asideTo = null; if (a.rest) a.rest = { x: a.x, y: a.y }; }
         if (away > 400 || a.held > 1.5) this.#hop(a, goal);
         // Each turns to the leader in their own time.
         if (a.walking || p.walking) a.lookIn = .3 + Math.random() * .6; else if ((a.lookIn -= dt) < 0 && !a.away) a.look(p.x, p.y, false);
@@ -398,7 +401,7 @@ export class WorldScene extends window.Phaser.Scene {
   #online(time, dt, glide) {
     const p = this.player;
     if (!this.busy && !this.gathered && time > this.sentAt) {
-      const at = { room: this.roomId, x: Math.round(p.x), y: Math.round(p.y), view: p.wanted }, key = Object.values(at).join();
+      const at = { room: this.roomId, x: Math.round(p.x), y: Math.round(p.y), view: p.wanted, go: p.walking }, key = Object.values(at).join();
       if (key !== this.sent || time > this.sentAt + STILL) { this.sent = key; this.sentAt = time + TELL; bus.emit('at', at); }
     }
     if (this.gathered || this.busy) return;
@@ -410,7 +413,7 @@ export class WorldScene extends window.Phaser.Scene {
     for (const id of [...this.friends]) {
       const a = this.actors.get(id), at = online.places.get(id), away = Math.hypot(at.x - a.x, at.y - a.y);
       if (!a.goal || a.goal.x !== at.x || a.goal.y !== at.y) { a.goal = at; a.goalAt = time; }
-      const rests = time - a.goalAt > TELL * 2, go = !a.leaving && (a.walking || away > 5); // round the furniture, not through it
+      const rests = !at.go || time - a.goalAt > 600, go = !a.leaving && (a.walking || away > 5); // round the furniture, not through it
       if (away > 320 && !a.leaving) this.#hop(a, at);
       a.led = 150 + between(away - 30, 0, 60);
       a.update(dt, ...(go ? a.chase(this.nav.lead(a, at), at, rests ? 1 : between(away / 26, .3, 1.3), rests) : [0, 0]), glide);

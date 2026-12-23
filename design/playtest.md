@@ -2,6 +2,19 @@
 
 **Contains spoilers.**
 
+## Session 2, 2026-12-23: movement, furniture, zoom
+
+**Setup.** A copy of the new walking code, Chrome driven by script with the clock stepped by hand. Every room, 1 to 4 detectives, a computer, a tablet and phones upright and sideways, and online for 2 and 4. The session was cut short before the notes were written, so these are taken from its logs by the engineer. Not tested: real phones, and sound by ear.
+
+**Passed.** In 132 walks through the six rooms nobody left the floor, nobody jumped and nobody got stuck. Every clue, guest and open door could be reached by tap, and panels opened .13 to .20 s after the feet stopped. The view came to rest within .45 s of a stop. Detectives walk out as a room fades and walk in to the next. The gathering in the hall, a guest leaving, everyone going back and passing the lantern all finish. Walking is the same at 20, 30, 60 and 120 pictures a second.
+
+**Found, and fixed the same day**
+1. **E did nothing while a walking key was held** (major). The held key counted as a change of mind and called off the panel. Only a new press does now.
+2. **Companions fidgeted** (minor). When the leader stepped 70 px to and fro, they walked up to 255 px. They now stay until the leader is 90 px away.
+3. **Online, a friend sometimes stopped and set off again** when messages came unevenly (minor, 3 to 4 times in 7 walks). Each message now says whether the detective is still walking.
+
+**Left as it is.** Two companions sometimes cross in front of each other for up to .6 s on the move (5 times in 132 walks).
+
 ## Session 1, 2026-12-23
 
 **Setup.** Local copy, Chrome driven by a script with software drawing, so nothing here is about speed or frame rate. Sound was not heard. Four runs:
