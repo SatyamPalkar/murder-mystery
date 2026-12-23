@@ -11,11 +11,8 @@ header{padding-block:22px 14px}
 h1{font-weight:400;font-size:clamp(30px,4.4vw,44px);line-height:1.05;margin:0 0 6px}
 h2{font-weight:400;font-size:clamp(26px,3.4vw,36px);line-height:1.1;margin:0}
 p{margin:0;max-width:66ch;color:var(--dim)}
-#view{position:relative;overflow:hidden;background:#05080b;height:min(78vh,62vw,760px);min-height:400px;cursor:pointer;touch-action:manipulation;outline-offset:-3px}
-#room{position:absolute;left:0;top:0;background:url(study.jpg) 0 0/100% 100%}
-#room>svg{position:absolute;overflow:visible;pointer-events:none}
-#dark{position:absolute;inset:0;pointer-events:none;z-index:2000}
-#room b{position:absolute;z-index:2100;transform:translate(-50%,6px);background:#0b141be0;border:1px solid #8d7348;padding:1px 9px;font-size:14px;font-weight:400;white-space:nowrap;pointer-events:none}
+#view{position:relative;overflow:hidden;background:#05080b;height:min(78vh,62vw,800px);min-height:400px;cursor:pointer;touch-action:manipulation;outline-offset:-3px}
+#view canvas{display:block;width:100%;height:100%}
 .bar{display:flex;flex-wrap:wrap;gap:8px;padding-block:14px;align-items:center}
 button{font:inherit;font-size:16px;color:var(--ink);background:var(--panel);border:1px solid var(--line);min-height:44px;padding:6px 14px;cursor:pointer}
 button:hover{border-color:var(--gold)}
@@ -26,86 +23,95 @@ button:focus-visible,#view:focus-visible{outline:2px solid #fff}
 .head div{display:flex;flex-wrap:wrap;gap:8px}
 #sheet{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:26px 10px}
 figure{margin:0;text-align:center}
-figure svg{width:100%;max-height:330px;display:block;background:radial-gradient(closest-side,#33424a,#0b141b00)}
+figure canvas{width:100%;max-width:220px;aspect-ratio:120/194;display:block;margin:auto;background:radial-gradient(closest-side,#3a2c22,#0b141b00)}
 figcaption{font-size:20px;line-height:1.2}
 figcaption span{display:block;font-size:15px;line-height:1.4;color:var(--dim);margin-top:4px}
+#faces{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));gap:26px 16px}
+#faces img{width:100%;aspect-ratio:400/480;display:block;background:radial-gradient(at 60% 40%,#3a2a1e,#120d0b)}
+#props{display:flex;flex-wrap:wrap;gap:24px;align-items:end}
 </style></head><body>
 <header><h1>Blackmere character figures</h1><p>Tap the floor or use the arrow keys to walk around the study. Guests turn to face you when you come close.</p></header>
-<div id="view" tabindex="0" role="application" aria-label="The study. Use the arrow keys to walk."><div id="room"><div id="dark"></div></div></div>
+<div id="view" tabindex="0" role="application" aria-label="The study. Use the arrow keys to walk."><canvas></canvas></div>
 <div class="bar" id="pick" aria-label="Play as"></div>
 <section class="cast"><div class="head"><h2>The full cast</h2><div id="turn"></div></div><div id="sheet"></div></section>
+<section class="cast"><div class="head"><h2>Portraits</h2><div id="mood"></div></div><div id="faces"></div></section>
+<section class="cast"><div class="head"><h2>Things in the rooms</h2></div><div id="props"></div></section>
 <script src="figures.js"></script>
 <script>
 {
-const F = BlackmereFigures, $ = s => document.querySelector(s), W = 1010, H = 622;
+const F = BlackmereFigures, $ = s => document.querySelector(s), W = 1512, H = 1008, STEPS = 12;
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const view = $('#view'), room = $('#room'), dark = $('#dark');
-const notes = { ash: 'Trench coat, fedora, red tie', reed: 'Teal coat, cloche hat, auburn bob', third: 'Plum tweed, flat cap, beard', fourth: 'Red cape, beret, long plait', vera: 'The widow, in black silk with gold piping', felix: 'The pianist, in black silk with silver chevrons', iris: 'The secretary, in grey wool with silver buttons' };
-const make = () => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', F.viewBox); return s; };
-const actor = (id, x, y, dir) => { const a = { id, x, y, dir, el: room.appendChild(make()) }; return a; };
-const me = actor('ash', 480, 330, 'front');
-const guests = [actor('vera', 285, 235, 'front'), actor('felix', 745, 265, 'front'), actor('iris', 585, 520, 'front')];
-for (const g of guests) { g.tag = room.appendChild(document.createElement('b')); g.tag.textContent = F.cast[g.id].name; }
-let scale = 1, goal = null, phase = 0, last = 0, moving = false; const keys = new Set();
-const walkable = (x, y) => x > 192 && x < 830 && y > 178 && y < 590 && !(x < 225 && y > 330) && !(x > 705 && y > 400);
+const notes = { ash: 'Trench coat, fedora, red tie', reed: 'Teal coat, cloche hat, auburn bob', third: 'Plum tweed, flat cap, greying beard', fourth: 'Red cape, beret, long plait', vera: 'The widow, in black silk with gold piping', felix: 'The pianist, in black silk with silver chevrons', iris: 'The secretary, in grey wool with silver buttons' };
+// Pictures are painted once and kept, a few each frame, so the page never stalls for long.
+const wrap = (s, vb, w, h) => URL.createObjectURL(new Blob([`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vb}" width="${w}" height="${h}">${s}</svg>`], { type: 'image/svg+xml' }));
+const frames = new Map(), queue = [];
+function frame(id, view, walk, n) {
+  const key = [id, view, walk, n].join(); let f = frames.get(key);
+  if (!f) { f = { ready: false, id, view, walk, n }; frames.set(key, f); queue.push(f); }
+  return f;
+}
+function paintSome() {
+  const t = performance.now();
+  while (queue.length && performance.now() - t < 14) { const f = queue.shift(), a = f.n / STEPS * Math.PI * 2, im = new Image(); im.onload = () => { f.ready = true; f.im = im; }; im.src = wrap(F.svg(f.id, f.walk ? { view: f.view, walk: 1, phase: a } : { view: f.view, idle: a }), F.viewBox, 240, 388); }
+}
+const pick = (id, view, walk, n) => { const f = frame(id, view, walk, n); if (f.ready) return f.im; for (let i = 0; i < STEPS; i++) { const g = frames.get([id, view, walk, i].join()); if (g && g.ready) return g.im; } const g = frame(id, view, 0, 0); return g.ready ? g.im : null; };
+const turnOf = p => ((Math.floor(p / (Math.PI * 2) * STEPS) % STEPS) + STEPS) % STEPS;
+
+// the study
+const view = $('#view'), cv = $('#view canvas'), g = cv.getContext('2d'), bg = new Image(); bg.src = 'study.jpg';
+const me = { id: 'ash', x: 700, y: 640, dir: 'front' }, guests = [{ id: 'vera', x: 430, y: 420 }, { id: 'felix', x: 1130, y: 480 }, { id: 'iris', x: 960, y: 790 }]; for (const q of guests) q.dir = 'front';
+const things = ['body', 'torn_silk'].map(n => { const p = F.prop(n), im = new Image(); im.src = wrap(p.svg, p.viewBox, p.w * 2, p.h * 2); const [x, y] = n === 'body' ? [1030, 228] : [1100, 266]; return { im, x: x - p.w * p.anchor[0], y: y - p.h * p.anchor[1], w: p.w, h: p.h }; });
+let goal = null, phase = 0, last = 0, moving = false; const keys = new Set();
+const walkable = (x, y) => x > 285 && x < 1240 && y > 320 && y < 935 && !(x > 1070 && y > 660);
 const face = (dx, dy) => Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'front' : 'back');
-function draw(a, walk = 0) {
-  a.el.innerHTML = F.svg(a.id, { view: a.dir, phase, walk });
-}
-function place(a) {
-  const k = (.86 + a.y / H * .3) * scale * .74;
-  a.el.style.cssText = `width:${120 * k}px;height:${194 * k}px;left:${a.x * scale - 60 * k}px;top:${a.y * scale - 182 * k}px;z-index:${Math.round(a.y)}`;
-}
-function layout() {
-  scale = Math.max(view.clientWidth / W, view.clientHeight / H);
-  room.style.width = W * scale + 'px'; room.style.height = H * scale + 'px';
-  for (const g of guests) { place(g); g.tag.style.left = g.x * scale + 'px'; g.tag.style.top = g.y * scale + 'px'; }
-  update();
-}
-function update() {
-  place(me);
-  const cx = Math.min(0, Math.max(view.clientWidth - W * scale, view.clientWidth / 2 - me.x * scale)), cy = Math.min(0, Math.max(view.clientHeight - H * scale, view.clientHeight / 2 - (me.y - 50) * scale));
-  room.style.transform = `translate(${cx}px,${cy}px)`;
-  const lx = me.x + ({ front: 28, right: 28, back: -28, left: -28 }[me.dir]);
-  dark.style.background = `radial-gradient(circle at ${lx * scale}px ${(me.y - 55) * scale}px,#ffc86a1f 0,#ffb84a0d ${110 * scale}px,#04080c24 ${300 * scale}px,#04080c55 ${560 * scale}px)`;
-  for (const g of guests) {
-    const dx = me.x - g.x, dy = me.y - g.y, near = Math.hypot(dx, dy) < 130, dir = near ? face(dx, dy) : 'front';
-    g.tag.hidden = !near;
-    if (dir !== g.dir) { g.dir = dir; draw(g); }
-  }
+const size = y => (.86 + y / H * .3) * 1.07;
+function scene(t) {
+  const d = Math.min(2, devicePixelRatio || 1), vw = view.clientWidth, vh = view.clientHeight; if (cv.width !== Math.round(vw * d) || cv.height !== Math.round(vh * d)) { cv.width = Math.round(vw * d); cv.height = Math.round(vh * d); }
+  const s = Math.max(vw / W, vh / H), cx = Math.min(0, Math.max(vw - W * s, vw / 2 - me.x * s)), cy = Math.min(0, Math.max(vh - H * s, vh / 2 - (me.y - 80) * s)); view.cam = [s, cx, cy];
+  g.setTransform(s * d, 0, 0, s * d, cx * d, cy * d); g.drawImage(bg, 0, 0, W, H); for (const p of things) if (p.im.complete) g.drawImage(p.im, p.x, p.y, p.w, p.h);
+  const idle = still ? 0 : turnOf(t / 1000 * 1.5);
+  for (const a of [me, ...guests].sort((p, q) => p.y - q.y)) { const k = size(a.y), im = a === me && moving && !still ? pick(a.id, a.dir, 1, turnOf(phase)) : pick(a.id, a.dir, 0, idle); if (im) g.drawImage(im, a.x - 60 * k, a.y - 182 * k, 120 * k, 194 * k); }
+  const lx = me.x + ({ front: 30, right: 30, back: -30, left: -20 }[me.dir]), ly = me.y - 90, dk = g.createRadialGradient(lx, ly, 0, lx, ly, 800); dk.addColorStop(0, '#ffc86a22'); dk.addColorStop(.18, '#ffb84a0a'); dk.addColorStop(.45, '#04080c30'); dk.addColorStop(1, '#04080c78'); g.fillStyle = dk; g.fillRect(0, 0, W, H);
+  g.font = `${17 / s}px Georgia, serif`; g.textAlign = 'center'; for (const q of guests) if (Math.hypot(me.x - q.x, me.y - q.y) < 190) { const n = F.cast[q.id].name; g.fillStyle = '#0b141be0'; const w = g.measureText(n).width + 20 / s; g.fillRect(q.x - w / 2, q.y + 14, w, 27 / s); g.fillStyle = '#f3eadb'; g.fillText(n, q.x, q.y + 14 + 19 / s); }
 }
 function step(t) {
-  requestAnimationFrame(step);
-  if (t - last < 30) return;
+  requestAnimationFrame(step); paintSome();
   const dt = Math.min(.06, (t - last) / 1000); last = t;
   let dx = (keys.has('right') ? 1 : 0) - (keys.has('left') ? 1 : 0), dy = (keys.has('down') ? 1 : 0) - (keys.has('up') ? 1 : 0);
   if (dx || dy) goal = null; else if (goal) { dx = goal[0] - me.x; dy = goal[1] - me.y; if (Math.hypot(dx, dy) < 5) { goal = null; dx = dy = 0; } }
-  let went = false;
+  moving = false;
   if (dx || dy) {
-    const d = Math.hypot(dx, dy), v = 135 * dt;
-    const clear = (x, y) => walkable(x, y) && guests.every(g => Math.hypot(x - g.x, (y - g.y) * 1.6) > 48 || Math.hypot(x - g.x, y - g.y) > Math.hypot(me.x - g.x, me.y - g.y));
-    const nx = me.x + dx / d * v, ny = me.y + dy / d * v;
-    me.dir = face(dx, dy);
-    if (clear(nx, ny)) { me.x = nx; me.y = ny; went = true; } else if (dx && clear(me.x + Math.sign(dx) * v, me.y) && Math.abs(dx) > 5) { me.x += Math.sign(dx) * v; went = true; } else if (dy && clear(me.x, me.y + Math.sign(dy) * v) && Math.abs(dy) > 5) { me.y += Math.sign(dy) * v; went = true; } else goal = null;
+    const d = Math.hypot(dx, dy), v = 125 * dt, clear = (x, y) => walkable(x, y) && guests.every(q => Math.hypot(x - q.x, (y - q.y) * 1.6) > 62 || Math.hypot(x - q.x, y - q.y) > Math.hypot(me.x - q.x, me.y - q.y)), ox = me.x, oy = me.y;
+    if (clear(me.x + dx / d * v, me.y + dy / d * v)) { me.x += dx / d * v; me.y += dy / d * v; } else if (dx && clear(me.x + Math.sign(dx) * v, me.y) && Math.abs(dx) > 5) me.x += Math.sign(dx) * v; else if (dy && clear(me.x, me.y + Math.sign(dy) * v) && Math.abs(dy) > 5) me.y += Math.sign(dy) * v; else goal = null;
+    const w = Math.hypot(me.x - ox, me.y - oy); if (w) { moving = true; me.dir = face(dx, dy); phase += w / (F.pace(me.id) * size(me.y)) * Math.PI * 2; } // the feet keep pace with the floor
   }
-  if (went) { phase += dt * 8.5; draw(me, still ? 0 : 1); update(); } else if (moving) { draw(me); update(); }
-  moving = went;
+  for (const q of guests) { const ex = me.x - q.x, ey = me.y - q.y; q.dir = Math.hypot(ex, ey) < 190 ? face(ex, ey) : 'front'; }
+  if (t < 4000 || near.has(view)) scene(t); if (near.has(sheet)) drawSheet(t);
 }
 const map = { ArrowUp: 'up', w: 'up', ArrowDown: 'down', s: 'down', ArrowLeft: 'left', a: 'left', ArrowRight: 'right', d: 'right' }, key = e => map[e.key] || map[e.key.toLowerCase()];
 view.addEventListener('keydown', e => { const k = key(e); if (k && !e.metaKey && !e.ctrlKey) { e.preventDefault(); keys.add(k); } });
 addEventListener('keyup', e => keys.delete(key(e)));
 addEventListener('blur', () => keys.clear());
-view.addEventListener('click', e => { const r = room.getBoundingClientRect(); goal = [(e.clientX - r.left) / scale, (e.clientY - r.top) / scale]; });
+view.addEventListener('click', e => { const r = view.getBoundingClientRect(), [s, cx, cy] = view.cam; goal = [(e.clientX - r.left - cx) / s, (e.clientY - r.top - cy) / s]; });
 $('#pick').innerHTML = ['ash', 'reed', 'third', 'fourth'].map(id => `<button id="as-${id}" data-id="${id}" aria-pressed="${id === 'ash'}">${F.cast[id].name}</button>`).join('');
-$('#pick').addEventListener('click', e => { const id = e.target.dataset.id; if (!id) return; me.id = id; draw(me); for (const b of $('#pick').children) b.setAttribute('aria-pressed', b === e.target); view.focus({ preventScroll: true }); });
-const sheet = $('#sheet'); let sheetView = 'front', pacing = !still;
-sheet.innerHTML = Object.keys(F.cast).map(id => `<figure><svg viewBox="${F.viewBox}" role="img" aria-label="${F.cast[id].name}"></svg><figcaption>${F.cast[id].name}<span>${notes[id]}</span></figcaption></figure>`).join('');
-const drawSheet = p => Object.keys(F.cast).forEach((id, i) => { sheet.children[i].firstChild.innerHTML = F.svg(id, { view: sheetView, phase: p, walk: pacing ? 1 : 0 }); });
-$('#turn').innerHTML = [['front', 'Front'], ['right', 'Side'], ['back', 'Back']].map(([v, n]) => `<button id="v-${v}" data-v="${v}" aria-pressed="${v === 'front'}">${n}</button>`).join('') + `<button id="pace" aria-pressed="${pacing}">Walking</button>`;
-$('#turn').addEventListener('click', e => { const v = e.target.dataset.v; if (v) { sheetView = v; for (const b of $('#turn').querySelectorAll('[data-v]')) b.setAttribute('aria-pressed', b === e.target); } else if (e.target.id === 'pace') { pacing = !pacing; e.target.setAttribute('aria-pressed', pacing); } drawSheet(0); });
-let seen = false; const seer = new IntersectionObserver(a => { seen = a[0].isIntersecting; }); seer.observe(sheet);
-setInterval(() => { if (pacing && seen) drawSheet(performance.now() / 1000 * 6.5); }, 50);
-drawSheet(0); draw(me); guests.forEach(g => draw(g));
-const sizer = new ResizeObserver(layout); sizer.observe(view); layout(); requestAnimationFrame(step);
+$('#pick').addEventListener('click', e => { const id = e.target.dataset.id; if (!id) return; me.id = id; for (const b of $('#pick').children) b.setAttribute('aria-pressed', b === e.target); view.focus({ preventScroll: true }); });
+
+// the cast
+const sheet = $('#sheet'), ids = Object.keys(F.cast); let sheetView = 'front', pacing = false;
+sheet.innerHTML = ids.map(id => `<figure><canvas width="240" height="388" role="img" aria-label="${F.cast[id].name}"></canvas><figcaption>${F.cast[id].name}<span>${notes[id]}</span></figcaption></figure>`).join('');
+function drawSheet(t) { ids.forEach((id, i) => { const c = sheet.children[i].firstChild, im = pick(id, sheetView, pacing ? 1 : 0, still ? 0 : turnOf(t / 1000 * (pacing ? 5.4 : 1.5))); if (!im || c.was === im) return; c.was = im; const x = c.getContext('2d'); x.clearRect(0, 0, 240, 388); x.drawImage(im, 0, 0, 240, 388); }); }
+$('#turn').innerHTML = [['front', 'Front'], ['right', 'Right'], ['back', 'Back'], ['left', 'Left']].map(([v, n]) => `<button id="v-${v}" data-v="${v}" aria-pressed="${v === 'front'}">${n}</button>`).join('') + '<button id="pace" aria-pressed="false">Walking</button>';
+$('#turn').addEventListener('click', e => { const v = e.target.dataset.v; if (v) { sheetView = v; for (const b of $('#turn').querySelectorAll('[data-v]')) b.setAttribute('aria-pressed', b === e.target); } else if (e.target.id === 'pace') { pacing = !pacing; e.target.setAttribute('aria-pressed', pacing); } });
+
+// portraits
+const faces = $('#faces'), done = {}; let mood = 'calm';
+faces.innerHTML = ids.map(id => `<figure data-id="${id}"><img alt="${F.cast[id].name}"><figcaption>${F.cast[id].name}</figcaption></figure>`).join('');
+$('#mood').innerHTML = F.moods.map(m => `<button data-m="${m}" aria-pressed="${m === 'calm'}">${m[0].toUpperCase() + m.slice(1)}</button>`).join('');
+let job = 0; async function drawFaces() { const n = ++job; for (const f of faces.children) { const k = f.dataset.id + mood; if (!done[k]) { await new Promise(r => setTimeout(r, 20)); if (n !== job) return; done[k] = wrap(F.portrait(f.dataset.id, { expr: mood }), '0 0 400 480', 800, 960); } f.firstChild.src = done[k]; } }
+$('#mood').addEventListener('click', e => { if (!e.target.dataset.m) return; mood = e.target.dataset.m; for (const b of $('#mood').children) b.setAttribute('aria-pressed', b === e.target); drawFaces(); });
+
+$('#props').innerHTML = F.props.map(n => { const p = F.prop(n), k = n === 'body' ? 2 : 3; return `<figure><svg width="${p.w * k}" height="${p.h * k}" viewBox="${p.viewBox}" style="max-width:100%">${p.svg}</svg><figcaption><span>${n.replace(/_/g, ' ')}</span></figcaption></figure>`; }).join('');
+const near = new Set(), seer = new IntersectionObserver(a => a.forEach(e => { e.isIntersecting ? near.add(e.target) : near.delete(e.target); if (e.target === faces && e.isIntersecting && !job) drawFaces(); }), { rootMargin: '100px' }); [view, sheet, faces].forEach(e => seer.observe(e));
+requestAnimationFrame(step);
 }
 </script></body></html>
