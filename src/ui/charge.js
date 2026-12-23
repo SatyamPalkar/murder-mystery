@@ -1,0 +1,118 @@
+// Naming the killer: who, why and how, with one proof for each, and a signature that cannot be taken back.
+import { h, button, icon } from './dom.js';
+import { ask, focusFirst } from './panels.js';
+import { closeup } from './closeup.js';
+import { face } from './portrait.js';
+import { holdButton, arrowsBetween } from './hold.js';
+import { game } from '../case.js';
+import { audio } from '../audio.js';
+import { accusation } from '../data/story.js';
+import { SLOTS, TEXT, fill } from '../data/rules.js';
+
+const STEP_NAMES = { who: 'Who', why: 'Why', how: 'How', sign: 'Sign' };
+const STEPS = [...SLOTS, 'sign'];
+let draft = null;
+
+/** The charge as far as it has been drawn up. Kept while the page is open, so players can leave and look again. */
+function currentDraft() {
+  if (draft?.seed !== game.state.seed) draft = { seed: game.state.seed, answers: {}, proofs: {}, signer: game.solo ? game.active : null };
+  return draft;
+}
+
+/** Resolves true if a charge was signed. */
+export function chargeScreen() {
+  const d = currentDraft();
+  audio.play('page');
+  return ask({
+    label: 'Name the killer', kind: 'sheet', className: 'charge',
+    build: panel => {
+      const page = h('div', { class: 'charge-page' });
+      const steps = STEPS.map(s => h('button', { type: 'button', class: 'step', onclick: () => go(s) }, STEP_NAMES[s]));
+      const complete = s => Boolean(d.answers[s] && d.proofs[s]);
+
+      function go(step) {
+        steps.forEach((b, i) => {
+          const s = STEPS[i];
+          b.toggleAttribute('aria-current', s === step);
+          b.classList.toggle('done', s !== 'sign' && complete(s));
+          b.disabled = s === 'sign' && !SLOTS.every(complete);
+        });
+        page.replaceChildren(...(step === 'sign' ? signature() : question(step)));
+        page.scrollTop = 0;
+        return page;
+      }
+
+      function question(slot) {
+        const part = accusation[slot], next = STEPS[STEPS.indexOf(slot) + 1];
+        const onward = button(next === 'sign' ? 'Read the charge' : 'Next', () => focusFirst(go(SLOTS.every(complete) ? 'sign' : SLOTS.find(s => !complete(s)) || next)), { class: 'button primary', disabled: !complete(slot) });
+        const option = (kind, id, chosen, ...content) => h('button', { type: 'button', class: `option option-${kind}`, 'aria-pressed': chosen, onclick: e => choose(kind, id, e.currentTarget) }, ...content);
+
+        function choose(kind, id, el) {
+          audio.play('click');
+          if (kind === 'answer') d.answers[slot] = id;
+          else {
+            for (const s of SLOTS) if (d.proofs[s] === id) delete d.proofs[s];
+            d.proofs[slot] = id;
+          }
+          for (const o of el.closest('.options').querySelectorAll('.option')) o.setAttribute('aria-pressed', o === el);
+          onward.disabled = !complete(slot);
+          steps.forEach((b, i) => { if (i < SLOTS.length) b.classList.toggle('done', complete(SLOTS[i])); });
+          steps.at(-1).disabled = !SLOTS.every(complete);
+        }
+        const usedFor = id => SLOTS.find(s => s !== slot && d.proofs[s] === id);
+        return [
+          slot === SLOTS[0] && h('p', { class: 'charge-opening' }, accusation.opening),
+          h('h3', {}, part.question),
+          arrowsBetween(h('div', { class: `options answers answers-${slot}` }, part.choices.map(c => option('answer', c.id, d.answers[slot] === c.id, slot === 'who' && face(c.id), h('span', {}, c.text))))),
+          h('h3', {}, 'What proves it?'),
+          arrowsBetween(h('div', { class: 'options proofs' }, [...game.found].reverse().map(id => option('proof', id, d.proofs[slot] === id, closeup(id), h('span', {}, game.clue(id).title, usedFor(id) && h('small', {}, `Proves “${STEP_NAMES[usedFor(id)]}”`)))))),
+          h('div', { class: 'row sticky' }, onward),
+        ].filter(Boolean);
+      }
+
+      function signature() {
+        const lines = SLOTS.map(s => h('li', {}, closeup(d.proofs[s]), h('div', {}, h('span', { class: 'fine' }, accusation[s].question), h('b', {}, accusation[s].choices.find(c => c.id === d.answers[s]).text), h('span', {}, `Proof: ${game.clue(d.proofs[s]).title}`))));
+        const place = h('div', { class: 'signing' });
+        const problem = () => game.chargeProblem({ ...d, signer: d.signer || game.active });
+        function drawSeal() {
+          if (problem()) { place.replaceChildren(h('p', { class: 'notice', role: 'alert' }, problem())); return; }
+          place.replaceChildren(...[
+            !game.solo && [h('p', {}, TEXT.chargeSigner), arrowsBetween(h('div', { class: 'people' }, game.ids.map(id => h('button', { type: 'button', class: 'person', 'aria-pressed': d.signer === id, onclick: () => { d.signer = id; audio.play('click'); drawSeal(); place.querySelector('.hold')?.focus(); } }, face(id), h('span', {}, game.nameOf(id))))))],
+            d.signer && holdButton({ label: fill(TEXT.chargeSeal, { name: game.nameOf(d.signer) }), className: 'sign', onSeal: sign }),
+          ].flat().filter(Boolean));
+        }
+        drawSeal();
+        return [h('h3', {}, 'The charge'), h('ul', { class: 'charge-lines' }, lines), place];
+      }
+
+      function sign() {
+        if (!game.signCharge(d)) return;
+        audio.play('gavel');
+        d.signer = game.solo ? game.active : null;
+        panel.close(true);
+      }
+
+      go(SLOTS.find(s => !complete(s)) || 'sign');
+      return [
+        h('header', {}, h('h2', {}, 'Name the killer'), h('p', { class: 'fine' }, game.chargesLeft > 1 ? TEXT.chargeHead : 'You have one charge left.')),
+        h('div', { class: 'steps', role: 'group', 'aria-label': 'Parts of the charge' }, steps), page,
+      ];
+    },
+  });
+}
+
+/** What came of a first charge that did not hold. */
+export async function verdictScreen() {
+  audio.play('sting_reveal');
+  const { who } = game.lastCharge.answers, { accused } = game.guest(who);
+  await ask({
+    label: 'The charge does not hold', className: 'verdict', dismissible: false,
+    build: panel => [
+      face(who, { expr: accused.expr }), h('h2', {}, 'The charge does not hold'),
+      h('blockquote', {}, accused.text, h('footer', {}, game.nameOf(who))),
+      h('p', {}, game.verdict()),
+      h('div', { class: 'row' }, h('p', { class: 'fine stamp' }, icon('lock'), 'Which parts held, nobody will tell you.'), button('Search on', () => panel.close(), { class: 'button primary', 'data-focus': true })),
+    ],
+  });
+  game.seenVerdict();
+}

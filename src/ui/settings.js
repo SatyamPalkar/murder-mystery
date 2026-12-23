@@ -1,0 +1,46 @@
+// Sound, words and movement. Every change is heard or seen at once, and saved.
+import { h } from './dom.js';
+import { ask } from './panels.js';
+import { typeInto } from './typing.js';
+import { game, TEXT_SPEEDS } from '../case.js';
+import { audio } from '../audio.js';
+
+export const CREDIT = 'Made with Phaser 3, © Phaser Studio Inc. and contributors, MIT licence.';
+const SPEED_NAMES = { slow: 'Slow', normal: 'Normal', fast: 'Fast', instant: 'At once' };
+
+export function applySettings() {
+  document.documentElement.classList.toggle('still', game.settings.reducedMotion);
+  audio.setVolumes(game.settings);
+}
+
+const change = patch => { game.setSettings(patch); applySettings(); };
+
+export function settingsScreen() {
+  const slider = (key, label) => {
+    const level = v => (v > 0 ? `${Math.round(v * 100)}%` : 'Off');
+    const out = h('output', {}, level(game.settings[key]));
+    return h('label', { class: 'setting' }, h('span', {}, label), h('input', {
+      type: 'range', min: 0, max: 100, step: 5, value: game.settings[key] * 100,
+      oninput: e => { change({ [key]: e.target.value / 100 }); out.textContent = level(game.settings[key]); },
+      onchange: () => key === 'sound' && audio.play('click'),
+    }), out);
+  };
+  const toggle = (key, label, note) => h('label', { class: 'setting toggle' },
+    h('span', {}, label, h('small', {}, note)),
+    h('input', { type: 'checkbox', role: 'switch', checked: game.settings[key], onchange: e => change({ [key]: e.target.checked }) }), h('span', { class: 'switch', 'aria-hidden': 'true' }));
+  const sample = h('p', { class: 'sample', 'aria-hidden': 'true' });
+  const speeds = h('fieldset', { class: 'setting choices' }, h('legend', {}, 'Text speed'), h('div', { class: 'segments' }, TEXT_SPEEDS.map(speed => h('label', {},
+    h('input', { type: 'radio', name: 'speed', value: speed, checked: game.settings.textSpeed === speed, onchange: () => { change({ textSpeed: speed }); typeInto(sample, 'Rain on black water.'); } }),
+    h('span', {}, SPEED_NAMES[speed])))));
+
+  return ask({
+    label: 'Settings', kind: 'sheet', className: 'settings',
+    build: () => [
+      h('h2', {}, 'Settings'),
+      slider('sound', 'Sounds'), slider('music', 'Music'), speeds, sample,
+      toggle('reducedMotion', 'Reduce movement', 'No rain, drifting or typing text'),
+      toggle('tapToSeal', 'Tap twice instead of holding', 'For votes and for signing a charge'),
+      h('p', { class: 'fine' }, CREDIT),
+    ],
+  });
+}

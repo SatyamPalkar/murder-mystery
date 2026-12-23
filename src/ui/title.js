@@ -1,0 +1,118 @@
+// The title screen, choosing detectives, and how to play.
+import { h, button, icon } from './dom.js';
+import { ask, confirm, openPanel } from './panels.js';
+import { face, preloadPortraits } from './portrait.js';
+import { roomBackdrop } from './closeup.js';
+import { rain } from './rain.js';
+import { settingsScreen, CREDIT } from './settings.js';
+import { game } from '../case.js';
+import { title, detectives } from '../data/story.js';
+import { TEXT, NUMBERS } from '../data/rules.js';
+import { audio } from '../audio.js';
+
+/** Resolves once there is a case to play. */
+export async function titleScreen({ newCase }) {
+  const panel = openPanel({
+    label: title.name, kind: 'scene', className: 'title-screen', dismissible: false,
+    build: self => {
+      const start = async () => {
+        audio.unlock();
+        if (game.inProgress && game.phase !== 'over' && !await confirm({ title: 'Start again? The case in progress will be lost.', yes: 'Start again', no: 'Keep my case' })) return;
+        const players = await setupScreen();
+        if (!players) return;
+        game.newCase(players);
+        self.close();
+      };
+      const carryOn = () => { audio.unlock(); self.close(); };
+      const canContinue = game.inProgress;
+      if (newCase) queueMicrotask(start);
+      return [
+        roomBackdrop('hall'), rain(),
+        h('div', { class: 'title-words' },
+          h('p', { class: 'eyebrow' }, `Nightfall Mysteries  ·  ${title.case}`),
+          h('h1', {}, title.name),
+          h('p', { class: 'tagline' }, title.tagline),
+          saveNotice(),
+          h('nav', { class: 'title-menu', 'aria-label': 'Main menu' },
+            canContinue && button('Continue', carryOn, { class: 'button primary', 'data-focus': true }),
+            button('New case', start, { class: `button ${canContinue ? '' : 'primary'}`, 'data-focus': !canContinue }),
+            button('How to play', () => helpScreen()),
+            button('Settings', () => settingsScreen())),
+          h('p', { class: 'fine' }, title.date)),
+        h('p', { class: 'fine credit' }, CREDIT),
+      ];
+    },
+  });
+  await panel.closed;
+}
+
+function saveNotice() {
+  if (!game.canSave) return h('p', { class: 'notice', role: 'status' }, 'This browser will not let the game keep your place. You can still play, but keep the page open.');
+  if (game.saveStatus === 'unreadable') return h('p', { class: 'notice', role: 'status' }, 'The saved case could not be read, so it cannot be continued. Please start a new one.');
+  return null;
+}
+
+const SEATS = ['First', 'Second', 'Third', 'Fourth'];
+
+/** Resolves with [{id, name}] in seat order, or undefined if the player goes back. */
+function setupScreen() {
+  for (const d of detectives) preloadPortraits(d.id, ['calm']);
+  return ask({
+    label: 'Choose your detectives', kind: 'scene', className: 'setup-screen',
+    build: panel => {
+      const picked = [], names = Object.fromEntries(detectives.map(d => [d.id, d.name]));
+      const begin = button('', () => panel.close(picked.map(id => ({ id, name: names[id] }))), { class: 'button primary begin' });
+      const cards = detectives.map(d => {
+        const seat = h('span', { class: 'seat' });
+        const pick = h('button', { type: 'button', class: 'pick', onclick: () => toggle(d.id) },
+          h('span', { class: 'pick-frame' }, face(d.id)), h('span', { class: 'pick-name' }, d.name), h('span', { class: 'pick-about' }, d.background), seat);
+        const name = h('input', { type: 'text', value: d.name, maxlength: 14, autocomplete: 'off', spellcheck: 'false', 'aria-label': `Name for the detective ${d.name}`, oninput: e => { names[d.id] = e.target.value; } });
+        return { id: d.id, pick, seat, field: h('label', { class: 'name-field' }, h('span', {}, 'Played by'), name), el: h('li', { class: 'detective' }) };
+      });
+      for (const c of cards) c.el.append(c.pick, c.field);
+
+      function toggle(id) {
+        if (picked.includes(id)) picked.splice(picked.indexOf(id), 1); else picked.push(id);
+        audio.play('click');
+        update();
+      }
+      function update() {
+        for (const c of cards) {
+          const at = picked.indexOf(c.id);
+          c.pick.setAttribute('aria-pressed', at >= 0);
+          c.el.classList.toggle('chosen', at >= 0);
+          c.field.classList.toggle('waiting', at < 0);
+          c.field.querySelector('input').disabled = at < 0;
+          c.seat.textContent = at < 0 ? 'Tap to choose' : picked.length === 1 ? 'Investigating alone' : `${SEATS[at]} to play`;
+        }
+        begin.disabled = !picked.length;
+        begin.textContent = !picked.length ? 'Choose a detective' : picked.length === 1 ? 'Begin alone' : `Begin with ${picked.length} players`;
+      }
+      update();
+      return [
+        roomBackdrop('cloakroom'),
+        h('div', { class: 'setup' },
+          h('header', {}, h('h2', {}, 'Who was at dinner?'), h('p', {}, 'Choose one to four detectives. Everyone shares this screen and takes turns with the lantern.')),
+          h('ul', { class: 'detectives' }, cards.map(c => c.el)),
+          h('div', { class: 'row' }, button('Back', () => panel.close()), begin)),
+      ];
+    },
+  });
+}
+
+export function helpScreen() {
+  const item = (name, head, text) => h('li', {}, icon(name), h('div', {}, h('h3', {}, head), h('p', {}, text)));
+  return ask({
+    label: 'How to play', kind: 'sheet', className: 'help',
+    build: () => [
+      h('h2', {}, 'How to play'),
+      h('ul', { class: 'help-list' },
+        item('lantern', 'Walk and look', 'Tap or click where you want to go, or use the arrow keys or W A S D. Near an object, a person or a door, press E or tap the button at the foot of the screen.'),
+        item('book', 'Keep a case book', 'Evidence and statements are written down for you. Press N to read them, and M for the map.'),
+        item('hint', 'Ask for help', 'Press H for a hint. The first two about each clue are free. The third weakens your case, and says so first.'),
+        item('seal', 'The Black Ledger', 'Three times tonight a collector will offer each of you a private deal. Every deal weakens the case, and nobody’s vote is read out until the end.'),
+        item('lock', 'Name the killer', `With ${NUMBERS.chargeAtClues} clues you may make a charge: who, why and how, with a proof for each. ${TEXT.chargeHead}`)),
+      h('p', { class: 'fine' }, 'With two or more players, three discoveries end a turn. The case saves itself as you play.'),
+    ],
+  });
+}

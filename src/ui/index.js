@@ -1,0 +1,41 @@
+// Starts the screens and connects them to the world.
+import { h } from './dom.js';
+import { mountPanels, anyPanel } from './panels.js';
+import { createHud } from './hud.js';
+import { createDirector } from './director.js';
+import { applySettings } from './settings.js';
+import { game } from '../case.js';
+import { bus } from '../bus.js';
+import { world } from '../world/index.js';
+
+export function startUI() {
+  const root = document.getElementById('ui');
+  const actions = Object.fromEntries(['hint', 'map', 'notebook', 'menu', 'endTurn', 'charge'].map(name => [name, () => director[name]()]));
+  const hud = createHud({ ...actions, interact: () => world.interact() });
+  const director = createDirector(hud);
+  const layers = h('div', { class: 'layers' });
+  root.append(hud.el, layers, h('p', { id: 'ui-live', class: 'sr-only', role: 'status', 'aria-live': 'polite' }));
+  mountPanels(layers, [hud.el]);
+
+  if (game.firstVisit && matchMedia('(prefers-reduced-motion: reduce)').matches) game.setSettings({ reducedMotion: true });
+  applySettings();
+
+  bus.on('near', thing => hud.near(thing));
+  bus.on('inspect', ({ id }) => director.inspect(id));
+  bus.on('talk', ({ id }) => director.talk(id));
+  bus.on('room', ({ id }) => {
+    const { first, later } = game.roomInfo(id), seen = game.visited.has(id);
+    game.enterRoom(id);
+    hud.say(seen ? later : first);
+    director.arrive();
+  });
+
+  const keys = { n: 'notebook', m: 'map', h: 'hint', escape: 'menu' };
+  addEventListener('keydown', e => {
+    const action = keys[e.key.toLowerCase()];
+    if (!action || anyPanel() || !director.idle || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+    e.preventDefault();
+    director[action]();
+  });
+  director.begin();
+}

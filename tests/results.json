@@ -1,0 +1,1353 @@
+[
+ {
+  "group": "Starting a case on a computer",
+  "name": "The title screen offers a new case, help and settings",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/start-computer-01.jpg"
+ },
+ {
+  "group": "Starting a case on a computer",
+  "name": "Help opens, and Escape closes it",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/start-computer-02.jpg"
+ },
+ {
+  "group": "Starting a case on a computer",
+  "name": "Settings can be changed and are still there after a reload",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/start-computer-03.jpg"
+ },
+ {
+  "group": "Starting a case on a computer",
+  "name": "Two detectives can be chosen and given names",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/start-computer-04.jpg"
+ },
+ {
+  "group": "Starting a case on a computer",
+  "name": "The opening scene plays and can be skipped",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/start-computer-05.jpg"
+ },
+ {
+  "group": "Starting a case on a computer",
+  "name": "Each player reads private letters behind a “pass the screen” page",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/start-computer-06.jpg"
+ },
+ {
+  "group": "Starting a case on a computer",
+  "name": "The rules of the Black Ledger are shown before play begins",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/start-computer-07.jpg"
+ },
+ {
+  "group": "Starting a case on a computer",
+  "name": "The entrance hall appears and the detective walks with the arrow keys",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/start-computer-08.jpg"
+ },
+ {
+  "group": "Starting a case on a computer",
+  "name": "Clicking the broken clock walks over and examines it",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/start-computer-09.jpg"
+ },
+ {
+  "group": "Starting a case on a computer",
+  "name": "Standing beside something, E examines it",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/start-computer-10.jpg"
+ },
+ {
+  "group": "Starting a case on a computer",
+  "name": "N opens the case book and the clue is written there",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/start-computer-11.jpg"
+ },
+ {
+  "group": "Starting a case on a computer",
+  "name": "M opens the map, and H a hint",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/start-computer-12.jpg"
+ },
+ {
+  "group": "Starting a case on a computer",
+  "name": "Tab never leaves an open window, and Escape opens the menu while walking",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/start-computer-13.jpg"
+ },
+ {
+  "group": "Starting a case on a computer",
+  "name": "Reloading the page brings back the same case, place and clues",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/start-computer-14.jpg"
+ },
+ {
+  "group": "Starting a case on a computer",
+  "name": "Nothing went wrong behind the scenes, and nothing was fetched from another site",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "Starting a case on a phone",
+  "name": "The title fits a phone screen",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/start-phone-01.jpg"
+ },
+ {
+  "group": "Starting a case on a phone",
+  "name": "One player can begin alone",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/start-phone-02.jpg"
+ },
+ {
+  "group": "Starting a case on a phone",
+  "name": "Alone, you get all four letters and no “pass the screen” pages",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/start-phone-03.jpg"
+ },
+ {
+  "group": "Starting a case on a phone",
+  "name": "The hall fits a phone, with every button big enough to press",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/start-phone-04.jpg"
+ },
+ {
+  "group": "Starting a case on a phone",
+  "name": "Tapping a doorway walks to the study",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/start-phone-05.jpg"
+ },
+ {
+  "group": "Starting a case on a phone",
+  "name": "Tapping the dust sheet shows what lies beneath it",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/start-phone-06.jpg"
+ },
+ {
+  "group": "Starting a case on a phone",
+  "name": "Only then can the scrap in his hand be taken",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/start-phone-07.jpg"
+ },
+ {
+  "group": "Starting a case on a phone",
+  "name": "The third clue brings the first vote",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/start-phone-08.jpg"
+ },
+ {
+  "group": "Starting a case on a phone",
+  "name": "Letting go early does not seal a vote",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "Starting a case on a phone",
+  "name": "Holding a choice seals it, and the collector sends an envelope",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/start-phone-09.jpg"
+ },
+ {
+  "group": "Starting a case on a phone",
+  "name": "Nothing went wrong behind the scenes, and nothing was fetched from another site",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "Questioning the guests",
+  "name": "Clicking Vera starts a conversation with her portrait",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/talking-01.jpg"
+ },
+ {
+  "group": "Questioning the guests",
+  "name": "She blinks and her mouth moves while she talks",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/talking-02.jpg"
+ },
+ {
+  "group": "Questioning the guests",
+  "name": "Clicking finishes a line that is still being typed",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/talking-03.jpg"
+ },
+ {
+  "group": "Questioning the guests",
+  "name": "Asking about the recital offers the cough to work out",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/talking-04.jpg"
+ },
+ {
+  "group": "Questioning the guests",
+  "name": "Evidence can be put in front of her, and she answers it",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/talking-05.jpg"
+ },
+ {
+  "group": "Questioning the guests",
+  "name": "Everything she said is kept in the case book",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/talking-06.jpg"
+ },
+ {
+  "group": "Questioning the guests",
+  "name": "The cough can also be worked out from the case book",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/talking-07.jpg"
+ },
+ {
+  "group": "Questioning the guests",
+  "name": "Felix can be questioned in the music room",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/talking-08.jpg"
+ },
+ {
+  "group": "Questioning the guests",
+  "name": "Iris can be questioned in the cloakroom, on a phone",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/talking-09.jpg"
+ },
+ {
+  "group": "Questioning the guests",
+  "name": "Nothing went wrong behind the scenes, and nothing was fetched from another site",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "The four puzzles",
+  "name": "Clicking the red box shows three brass wheels",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/puzzles-1-01.jpg"
+ },
+ {
+  "group": "The four puzzles",
+  "name": "Wrong numbers leave the box shut",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/puzzles-1-02.jpg"
+ },
+ {
+  "group": "The four puzzles",
+  "name": "Flower 6, anchor 4 and bell 8 open it",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/puzzles-1-03.jpg"
+ },
+ {
+  "group": "The four puzzles",
+  "name": "The piano shows the pollen on its keys first",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/puzzles-1-04.jpg"
+ },
+ {
+  "group": "The four puzzles",
+  "name": "After that the piano can be played",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/puzzles-1-05.jpg"
+ },
+ {
+  "group": "The four puzzles",
+  "name": "The four marked notes open a hidden drawer",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/puzzles-1-06.jpg"
+ },
+ {
+  "group": "The four puzzles",
+  "name": "Nothing went wrong behind the scenes, and nothing was fetched from another site",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "The four puzzles",
+  "name": "The camera says what you need before it can be used",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/puzzles-2-01.jpg"
+ },
+ {
+  "group": "The four puzzles",
+  "name": "Choosing plate 7 is wrong",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/puzzles-2-02.jpg"
+ },
+ {
+  "group": "The four puzzles",
+  "name": "Plate 8 is the moment of the shot",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/puzzles-2-03.jpg"
+ },
+ {
+  "group": "The four puzzles",
+  "name": "The cough cannot come at 9:18",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/puzzles-2-04.jpg"
+ },
+ {
+  "group": "The four puzzles",
+  "name": "It comes again at 9:20",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/puzzles-2-05.jpg"
+ },
+ {
+  "group": "The four puzzles",
+  "name": "Nothing went wrong behind the scenes, and nothing was fetched from another site",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "Secret votes and turns",
+  "name": "The third clue makes the Black Ledger fall open",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/voting-01.jpg"
+ },
+ {
+  "group": "Secret votes and turns",
+  "name": "Each vote starts with a black “pass the screen” page",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/voting-02.jpg"
+ },
+ {
+  "group": "Secret votes and turns",
+  "name": "The ballot tells you exactly what each choice does",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/voting-03.jpg"
+ },
+ {
+  "group": "Secret votes and turns",
+  "name": "Leaving the page hides the ballot behind the pass screen again",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/voting-04.jpg"
+ },
+ {
+  "group": "Secret votes and turns",
+  "name": "Holding “Pocket it” seals the vote and moves straight on to the next player",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/voting-05.jpg"
+ },
+ {
+  "group": "Secret votes and turns",
+  "name": "Reloading cannot take the vote back",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/voting-06.jpg"
+ },
+ {
+  "group": "Secret votes and turns",
+  "name": "Keyboard players can seal with Enter, twice",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/voting-07.jpg"
+ },
+ {
+  "group": "Secret votes and turns",
+  "name": "When all have voted, the screen says nothing about who did what",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/voting-08.jpg"
+ },
+ {
+  "group": "Secret votes and turns",
+  "name": "The lantern then passes to the next player, who finds an envelope",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/voting-09.jpg"
+ },
+ {
+  "group": "Secret votes and turns",
+  "name": "Private pages show only the reader’s own choices",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/voting-10.jpg"
+ },
+ {
+  "group": "Secret votes and turns",
+  "name": "Private notes can be written and are kept",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/voting-11.jpg"
+ },
+ {
+  "group": "Secret votes and turns",
+  "name": "“Pass the lantern” ends a turn early",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/voting-12.jpg"
+ },
+ {
+  "group": "Secret votes and turns",
+  "name": "With “Tap twice” switched on, two taps seal a vote",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/voting-13.jpg"
+ },
+ {
+  "group": "Secret votes and turns",
+  "name": "Nothing went wrong behind the scenes, and nothing was fetched from another site",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "Naming the killer",
+  "name": "With too few clues you cannot name anyone, and are told how many are missing",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/charge-01.jpg"
+ },
+ {
+  "group": "Naming the killer",
+  "name": "Going to name the killer calls the last vote first",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/charge-02.jpg"
+ },
+ {
+  "group": "Naming the killer",
+  "name": "Then the charge asks who, why and how, each with a proof",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/charge-03.jpg"
+ },
+ {
+  "group": "Naming the killer",
+  "name": "A proof can be used only once",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/charge-04.jpg"
+ },
+ {
+  "group": "Naming the killer",
+  "name": "Someone has to sign, by holding the button",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/charge-05.jpg"
+ },
+ {
+  "group": "Naming the killer",
+  "name": "A wrong charge says how much holds, but not which part",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/charge-06.jpg"
+ },
+ {
+  "group": "Naming the killer",
+  "name": "Reloading shows the result again and does not give the charge back",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/charge-07.jpg"
+ },
+ {
+  "group": "Naming the killer",
+  "name": "The right charge ends the case with a confession",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/charge-08.jpg"
+ },
+ {
+  "group": "Naming the killer",
+  "name": "The ending is played out by the guests",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/charge-09.jpg"
+ },
+ {
+  "group": "Naming the killer",
+  "name": "Nothing went wrong behind the scenes, and nothing was fetched from another site",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "Endings and the reveal",
+  "name": "A finished case reopens at its ending",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/endings-01.jpg"
+ },
+ {
+  "group": "Endings and the reveal",
+  "name": "Then every vote is turned over, one player at a time",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/endings-02.jpg"
+ },
+ {
+  "group": "Endings and the reveal",
+  "name": "Reloading in the middle of the reveal comes back to the same page",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/endings-03.jpg"
+ },
+ {
+  "group": "Endings and the reveal",
+  "name": "The debts are added up and it is clear who walks free",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/endings-04.jpg"
+ },
+ {
+  "group": "Endings and the reveal",
+  "name": "The last page tells what really happened",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/endings-05.jpg"
+ },
+ {
+  "group": "Endings and the reveal",
+  "name": "A new case can be started straight away",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/endings-06.jpg"
+ },
+ {
+  "group": "Endings and the reveal",
+  "name": "Two wrong charges against Vera lead to her ending",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/endings-07.jpg"
+ },
+ {
+  "group": "Endings and the reveal",
+  "name": "Two wrong charges ending with Iris lead to her ending",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/endings-08.jpg"
+ },
+ {
+  "group": "Endings and the reveal",
+  "name": "A weak charge against the right person lets him escape",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/endings-09.jpg"
+ },
+ {
+  "group": "Endings and the reveal",
+  "name": "A case weakened by deals brings an arrest but no confession",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/endings-10.jpg"
+ },
+ {
+  "group": "Endings and the reveal",
+  "name": "Nothing went wrong behind the scenes, and nothing was fetched from another site",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "Staged moments in the house",
+  "name": "A storm puts the candles out",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/moments-1-01.jpg"
+ },
+ {
+  "group": "Staged moments in the house",
+  "name": "The music stops when you lift the needle, and Vera comes down",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/moments-1-02.jpg"
+ },
+ {
+  "group": "Staged moments in the house",
+  "name": "Nothing went wrong behind the scenes, and nothing was fetched from another site",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "Staged moments in the house",
+  "name": "Iris is found kneeling at the study fire",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/moments-2-01.jpg"
+ },
+ {
+  "group": "Staged moments in the house",
+  "name": "Felix stands at the terrace door",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/moments-2-02.jpg"
+ },
+ {
+  "group": "Staged moments in the house",
+  "name": "Nothing went wrong behind the scenes, and nothing was fetched from another site",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "Staged moments in the house",
+  "name": "On a slow machine, where a moment outlasts its words, the detective can still walk afterwards",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/moments-slow-01.jpg"
+ },
+ {
+  "group": "Staged moments in the house",
+  "name": "Nothing went wrong behind the scenes, and nothing was fetched from another site",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "Every screen on every size of device",
+  "name": "On a small phone (360 by 640) nothing is cut off, too small to read or too small to press",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/screens-01.jpg"
+ },
+ {
+  "group": "Every screen on every size of device",
+  "name": "On a phone (390 by 844) nothing is cut off, too small to read or too small to press",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/screens-02.jpg"
+ },
+ {
+  "group": "Every screen on every size of device",
+  "name": "On a phone on its side (844 by 390) nothing is cut off, too small to read or too small to press",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/screens-03.jpg"
+ },
+ {
+  "group": "Every screen on every size of device",
+  "name": "On a computer (1440 by 900) nothing is cut off, too small to read or too small to press",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/screens-04.jpg"
+ },
+ {
+  "group": "Every screen on every size of device",
+  "name": "Nothing went wrong behind the scenes, and nothing was fetched from another site",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "Saves, blocked storage and other conditions",
+  "name": "A damaged save is explained instead of breaking the game",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/safety-01.jpg"
+ },
+ {
+  "group": "Saves, blocked storage and other conditions",
+  "name": "A new case can be started after a damaged save",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/safety-02.jpg"
+ },
+ {
+  "group": "Saves, blocked storage and other conditions",
+  "name": "A case from the original game is left exactly as it was",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "Saves, blocked storage and other conditions",
+  "name": "Starting again over a case in progress asks first",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/safety-03.jpg"
+ },
+ {
+  "group": "Saves, blocked storage and other conditions",
+  "name": "If the browser refuses to save, the game says so and still plays",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/safety-04.jpg"
+ },
+ {
+  "group": "Saves, blocked storage and other conditions",
+  "name": "Nothing went wrong behind the scenes, and nothing was fetched from another site",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "Saves, blocked storage and other conditions",
+  "name": "The game plays inside another page",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/frames-01.jpg"
+ },
+ {
+  "group": "Saves, blocked storage and other conditions",
+  "name": "The game plays inside another page that cuts it off from its own site",
+  "status": "fail",
+  "detail": "frame.waitForSelector: Timeout 45000ms exceeded.",
+  "screenshot": "tests/shots/frames-02.jpg"
+ },
+ {
+  "group": "Saves, blocked storage and other conditions",
+  "name": "A device set to reduce movement gets no rain, drifting or typing",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/frames-03.jpg"
+ },
+ {
+  "group": "Saves, blocked storage and other conditions",
+  "name": "If a portrait picture is missing, the face is painted on the spot",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/frames-04.jpg"
+ },
+ {
+  "group": "Saves, blocked storage and other conditions",
+  "name": "Nothing went wrong behind the scenes, and nothing was fetched from another site",
+  "status": "fail",
+  "detail": "SecurityError: Failed to execute 'texImage2D' on 'WebGLRenderingContext': The image element contains cross-origin data, and may not be loaded.",
+  "screenshot": null
+ },
+ {
+  "group": "The case can be solved from a new game",
+  "name": "1 player can find all 19 clues, ask every question and win a confession",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "The case can be solved from a new game",
+  "name": "2 players can find all 19 clues, ask every question and win a confession",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "The case can be solved from a new game",
+  "name": "3 players can find all 19 clues, ask every question and win a confession",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "The case can be solved from a new game",
+  "name": "4 players can find all 19 clues, ask every question and win a confession",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "The case can be solved from a new game",
+  "name": "You can reach the point of naming a killer without opening a single lock",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "The case can be solved from a new game",
+  "name": "Missing any one clue never makes the case impossible to win",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "The case can be solved from a new game",
+  "name": "The hints alone lead to every clue",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "Every ending can be reached",
+  "name": "Confession: a perfect charge with a strong case",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "Every ending can be reached",
+  "name": "Arrest: a perfect charge weakened by deals with the collector",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "Every ending can be reached",
+  "name": "Arrest: the right killer but part of the charge fails twice",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "Every ending can be reached",
+  "name": "Escape: the right killer with almost no proof",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "Every ending can be reached",
+  "name": "Accusing Vera twice lets the killer go and tells Vera’s ending",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "Every ending can be reached",
+  "name": "Accusing Iris last lets the killer go and tells Iris’s ending",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "Every ending can be reached",
+  "name": "The ending reads out all three votes and lists the clues you missed",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "Naming the wrong person has a price",
+  "name": "You cannot name anyone before nine clues",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "Naming the wrong person has a price",
+  "name": "A failed first charge says how much holds, but not which part",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "Naming the wrong person has a price",
+  "name": "The person you accused will not answer again, but their old answers stay in the notebook",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "Naming the wrong person has a price",
+  "name": "Making the same charge twice is refused and costs nothing",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "Naming the wrong person has a price",
+  "name": "There is never a third charge",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "Naming the wrong person has a price",
+  "name": "A charge needs three answers, three different proofs you have found, and a signature",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "Votes stay secret until the ending",
+  "name": "With 2 players, nothing on screen changes when somebody else betrays you",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "Votes stay secret until the ending",
+  "name": "With 3 players, nothing on screen changes when somebody else betrays you",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "Votes stay secret until the ending",
+  "name": "With 4 players, nothing on screen changes when somebody else betrays you",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "Votes stay secret until the ending",
+  "name": "Nobody can read the ending early",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "Votes stay secret until the ending",
+  "name": "Private pages never show another player’s letters, choices or envelope",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "Votes stay secret until the ending",
+  "name": "Everyone gets an envelope after a vote, so having one gives nothing away",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "Votes stay secret until the ending",
+  "name": "A sealed vote cannot be changed, even after reloading",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "Turns are shared out fairly",
+  "name": "After three discoveries the lantern moves to the next player",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "Turns are shared out fairly",
+  "name": "Looking again, failing a puzzle, showing evidence and taking a hint cost nothing",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "Turns are shared out fairly",
+  "name": "A player on their own never runs out of turns",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "Turns are shared out fairly",
+  "name": "A vote that is due comes before the lantern is passed",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "Puzzles accept the right answer and nothing else",
+  "name": "The red box: wrong answers fail for free, the right one gives its clue",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "Puzzles accept the right answer and nothing else",
+  "name": "The piano: wrong answers fail for free, the right one gives its clue",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "Puzzles accept the right answer and nothing else",
+  "name": "The camera plates: wrong answers fail for free, the right one gives its clue",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "Puzzles accept the right answer and nothing else",
+  "name": "The cough: wrong answers fail for free, the right one gives its clue",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "Puzzles accept the right answer and nothing else",
+  "name": "The camera explains itself before you know the times, and the cough waits for Vera",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "Puzzles accept the right answer and nothing else",
+  "name": "The piano shows its keys first, and only then asks for the tune",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "Puzzles accept the right answer and nothing else",
+  "name": "The terrace door stays hidden until the study window has been examined",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "Hints help without spoiling",
+  "name": "The first two hints are free and the third says what it costs before you take it",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "Hints help without spoiling",
+  "name": "No hint ever names the killer",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "Closing the page never loses the case",
+  "name": "Reloading at every step of a 1-player case brings back exactly the same moment",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "Closing the page never loses the case",
+  "name": "Reloading at every step of a 2-player case brings back exactly the same moment",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "Closing the page never loses the case",
+  "name": "Reloading at every step of a 4-player case brings back exactly the same moment",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "Closing the page never loses the case",
+  "name": "An older or damaged save shows a message instead of a blank game",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "Closing the page never loses the case",
+  "name": "A save with nonsense in it is repaired and can still be played to the end",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "Closing the page never loses the case",
+  "name": "The game still plays when the browser refuses to save",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "Closing the page never loses the case",
+  "name": "The original game’s save is never touched",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "Closing the page never loses the case",
+  "name": "Settings are kept, and a silly setting falls back to normal",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "Players and names",
+  "name": "Names can be changed, are kept short, and two players never end up with the same one",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "Players and names",
+  "name": "Seats follow the order in which detectives were picked",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "Players and names",
+  "name": "Between them the players always hold all four letters",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "Players and names",
+  "name": "A new case starts clean",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "The Black Ledger adds up",
+  "name": "If everyone puts the receipt back, everyone is better off and the case is unharmed",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "The Black Ledger adds up",
+  "name": "One betrayal over the receipt helps the thief, costs the others, and harms the case",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "The Black Ledger adds up",
+  "name": "Signing the false confession only pays if nobody else signs",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "The Black Ledger adds up",
+  "name": "Taking the ferry alone clears every mark so far",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "The Black Ledger adds up",
+  "name": "Two deals together harm the case more than one",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "The Black Ledger adds up",
+  "name": "A vote that is not finished is never counted",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "The Black Ledger adds up",
+  "name": "The table walks free together only when the shared debt is low enough",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "The Black Ledger adds up",
+  "name": "A tie for the lowest debt frees nobody",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "The Black Ledger adds up",
+  "name": "Nobody walks free together if the killer gets away",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "Votes, letters and envelopes come at the right time",
+  "name": "The first vote comes at three clues, the second at seven, the last when you go to name the killer",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "Votes, letters and envelopes come at the right time",
+  "name": "Every private letter is dealt, whatever the number of players",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "Votes, letters and envelopes come at the right time",
+  "name": "What the collector tells you is always true",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "Charges are judged fairly",
+  "name": "Three right answers with three right proofs make a perfect charge",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "Charges are judged fairly",
+  "name": "A good proof under a wrong answer does not count",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "Charges are judged fairly",
+  "name": "The same proof cannot count twice",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "Charges are judged fairly",
+  "name": "Every line of the final reveal can be written for every way of voting",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "The story fits together",
+  "name": "The rules find nothing wrong with the story",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "The story fits together",
+  "name": "No two clues, questions, puzzles or events share a name tag",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "The story fits together",
+  "name": "Everything a clue, question, puzzle or event waits for really exists",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "The story fits together",
+  "name": "Every clue, puzzle, guest and event is in a real room",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "The story fits together",
+  "name": "Every locked clue has a puzzle, and every puzzle gives a clue",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "The story fits together",
+  "name": "Every guest has something to say about every clue, even if it is only a polite refusal",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "The story fits together",
+  "name": "The private letters really do hold the numbers for the red box",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "The story fits together",
+  "name": "The four marks around the house spell out the piano tune",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "The story fits together",
+  "name": "The right photograph really is seven minutes after the first",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "The story fits together",
+  "name": "Each part of the solution can be proved in more than one way",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "The story fits together",
+  "name": "Every mood in the script is one the portraits can show",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "The story fits together",
+  "name": "Every room picture is in the game folder",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "Not tested",
+  "name": "Playing on a real phone or tablet",
+  "status": "not_tested",
+  "detail": "Phone sizes and touch were imitated in Chrome on a computer.",
+  "screenshot": null
+ },
+ {
+  "group": "Not tested",
+  "name": "Safari, Firefox and Edge",
+  "status": "not_tested",
+  "detail": "Only Chrome was available.",
+  "screenshot": null
+ },
+ {
+  "group": "Not tested",
+  "name": "How the sound and music actually sound",
+  "status": "not_tested",
+  "detail": "The tests cannot listen.",
+  "screenshot": null
+ },
+ {
+  "group": "Not tested",
+  "name": "Reading the game with a real screen reader",
+  "status": "not_tested",
+  "detail": "Labels and focus were checked, but nobody listened to it.",
+  "screenshot": null
+ },
+ {
+  "group": "Not tested",
+  "name": "Whether real players find the mystery fair and the votes tense",
+  "status": "not_tested",
+  "detail": "This needs people around a table.",
+  "screenshot": null
+ }
+]

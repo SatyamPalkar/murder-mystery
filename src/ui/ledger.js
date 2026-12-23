@@ -1,0 +1,70 @@
+// The Black Ledger. A vote is sealed and saved the moment the button is held long enough. Nothing shown here, before or
+// after, tells anyone how anyone else voted.
+import { h, wait, icon, button } from './dom.js';
+import { ask, openPanel, HIDDEN } from './panels.js';
+import { privately, passTo, openEnvelope, secretPanel } from './privacy.js';
+import { holdButton, arrowsBetween } from './hold.js';
+import { game } from '../case.js';
+import { audio } from '../audio.js';
+import { TEXT } from '../data/rules.js';
+
+/** Runs one vote from wherever it stands until the whole table has sealed. */
+export async function voteScreens(round) {
+  await interrupt();
+  let sealed = false;
+  for (let step; (step = game.next())?.kind === 'vote' && step.round === round; sealed = true) {
+    const id = step.seat;
+    await privately(id, async () => {
+      if (await openEnvelope(id) === HIDDEN) return HIDDEN;
+      return ballot(round, id);
+    }, sealed ? `${TEXT.sealed} Pass the screen to ${game.nameOf(id)}. Everyone else, look away.` : undefined);
+  }
+  await closing();
+  if (game.solo) await openEnvelope(game.active);
+}
+
+async function interrupt() {
+  audio.play('thunder');
+  const panel = openPanel({ label: 'The Black Ledger', kind: 'scene', className: 'interrupt', dismissible: false, build: () => [icon('seal'), h('p', { role: 'status', tabindex: '-1', 'data-focus': true }, TEXT.interrupt)] });
+  await wait(game.settings.reducedMotion ? 1400 : 2200);
+  panel.close();
+}
+
+function ballot(round, id) {
+  const { title, intro, choices } = game.ballot(round, id);
+  audio.play('heartbeat');
+  return secretPanel({
+    label: title, className: 'ballot ledger-look',
+    build: panel => {
+      const seal = key => {
+        game.castVote(round, id, key);
+        audio.play('seal');
+        panel.close();
+      };
+      return [
+        h('p', { class: 'eyebrow' }, game.nameOf(id)),
+        h('h2', {}, title), h('p', { class: 'ballot-intro' }, intro),
+        arrowsBetween(h('div', { class: 'ballot-choices' }, choices.map((c, i) => holdButton({ label: c.label, note: c.note, onSeal: () => seal(c.key), 'data-focus': i === 0 })))),
+        h('p', { class: 'fine' }, game.settings.tapToSeal ? 'Tap twice to seal. This cannot be undone.' : TEXT.hold),
+      ];
+    },
+  });
+}
+
+const closing = () => ask({
+  label: 'The Black Ledger', className: 'ledger-look closing', dismissible: false,
+  build: panel => [icon('seal'), h('p', { class: 'lead' }, game.solo ? `${TEXT.sealed} ${TEXT.allSealed}` : TEXT.allSealed), button('Continue', () => panel.close(), { class: 'button primary', 'data-focus': true })],
+});
+
+/** After a vote the screen goes back to whoever holds the lantern, who may find an envelope waiting. */
+export async function returnLantern() {
+  await privately(game.active, async () => await openEnvelope(game.active) ?? 'done');
+}
+
+/** The end of a turn. */
+export async function handOver(message) {
+  const next = game.nextDetective;
+  await passTo(next, message);
+  game.passLantern();
+  if (await openEnvelope(next) === HIDDEN) await returnLantern();
+}
