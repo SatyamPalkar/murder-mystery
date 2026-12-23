@@ -1314,7 +1314,7 @@
  {
   "part": "moments-2",
   "group": "Staged moments in the house",
-  "name": "Iris is found kneeling at the study fire",
+  "name": "Iris is found standing at the study fire",
   "status": "pass",
   "detail": "",
   "screenshot": "tests/shots/moments-2-01.jpg"
@@ -1512,6 +1512,54 @@
   "screenshot": null
  },
  {
+  "part": "small",
+  "group": "Small things",
+  "name": "After a panel is opened and closed with the mouse, the keys walk and pick things up straight away",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/small-01.jpg"
+ },
+ {
+  "part": "small",
+  "group": "Small things",
+  "name": "The dials of the red box stay where they were left, and the letters can be read beside them",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/small-02.jpg"
+ },
+ {
+  "part": "small",
+  "group": "Small things",
+  "name": "Going on with a case puts the detective back where they stood",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/small-03.jpg"
+ },
+ {
+  "part": "small",
+  "group": "Small things",
+  "name": "Showing a clue to a guest says in plain words what was shown",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/small-04.jpg"
+ },
+ {
+  "part": "small",
+  "group": "Small things",
+  "name": "On a phone, the tap that closes a panel does not also send the detective walking",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/small-05.jpg"
+ },
+ {
+  "part": "small",
+  "group": "Small things",
+  "name": "Nothing went wrong behind the scenes, and nothing was fetched from another site",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
   "part": "view",
   "group": "How much of the room you see",
   "name": "To begin with, a computer shows the whole width, and people are easy to see",
@@ -1691,6 +1739,13 @@
  {
   "group": "Every ending can be reached",
   "name": "Confession: a perfect charge with a strong case",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "Every ending can be reached",
+  "name": "Confession: nobody looks at the scrap of silk if it was never found",
   "status": "pass",
   "detail": "",
   "screenshot": null

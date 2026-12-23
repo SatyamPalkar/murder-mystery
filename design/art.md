@@ -69,7 +69,9 @@ Only detectives carry a lantern, always in their left hand.
 
 ## Props
 
-`body` (Edmund under a dark sheet, one hand and a white linen sleeve showing, no gore; put it at about (1030, 228) in the study, over the painted cloth), `torn_silk` (separate, so it can be taken; about (1100, 266), by his hand), `lantern_down`, `clue_glint` (one still frame; fade it in the engine), `veras_wrap`, and these three for close-ups (`VIEWS` in `src/ui/closeup.js`):
+`body` (Edmund under a pale dust sheet, one sleeve and his shut left hand showing, no gore; put it at about (1030, 228) in the study, over the painted cloth), `torn_silk` (separate, so it can be taken; (1104, 281), in his hand), `lantern_down`, `clue_glint` (one still frame; fade it in the engine), `veras_wrap`, and these three for close-ups (`VIEWS` in `src/ui/closeup.js`):
+
+`body`, `wet_shoes`, `veras_wrap`, `running_order` and `torn_silk` are rendered in Blender by `tools/cast/props.py`, lit warm from the left and blue from the right like the rooms, with real shadows on the floor. `tools/cast/order.py` writes the page first. `tools/cast/pack_props.py` puts the pictures into `props-0.webp` at twice their size in the room, and `pack.py ... atlas` writes `atlas.js` again. Edmund's left hand is shut, and the silk hangs from it. Vera's portraits are smoothed by `tools/retouch/vera.py` after they are packed: run it once only.
 
 | Prop | View | Put its anchor at | Shows |
 | --- | --- | --- | --- |

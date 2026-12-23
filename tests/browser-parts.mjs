@@ -31,6 +31,8 @@ async function throughOpening(t, players) {
 }
 const start = (room, then) => ({ save: saved(1, { stopAt: 0, room }, then) });
 const carryOn = async t => { await t.press('Continue'); await t.walking(); };
+/** Pages opened from the menu go back to the menu. */
+const backToTheManor = async t => { await t.press('Return to the manor'); await t.walking(); };
 const closeCard = t => t.press('Close');
 const top = t => t.view.evaluate(() => [...document.querySelectorAll('.layer:not(.leaving) > .panel')].at(-1)?.getAttribute('aria-label') || '');
 
@@ -423,12 +425,12 @@ await all(tapOn(t), tapOn(b));
     });
     await t.check('While his gestures are described, his face stays solid and is hardly dimmed', async () => {
       await t.page.waitForTimeout(900); // any change of light is over
-      const { narrating, solid, light } = await t.view.evaluate(() => {
+      const { gesture, solid, light } = await t.view.evaluate(() => {
         const chain = []; for (let e = document.querySelector('.portrait-mood:last-child img'); e.id !== 'ui'; e = e.parentElement) chain.push(getComputedStyle(e));
         const light = chain.map(c => Number(/brightness\(([\d.]+)\)/.exec(c.filter)?.[1] ?? 1)).reduce((a, b) => a * b);
-        return { narrating: Boolean(document.querySelector('.stage-cast.narrating')), solid: chain.every(c => c.opacity === '1'), light };
+        return { gesture: Boolean(document.querySelector('.stage-box.narration')), solid: chain.every(c => c.opacity === '1'), light };
       });
-      assert.ok(narrating, 'a gesture should be on screen'); assert.ok(solid, 'see-through'); assert.ok(light >= 0.85 && light <= 1, `brightness ${light}`);
+      assert.ok(gesture, 'a gesture should be on screen'); assert.ok(solid, 'see-through'); assert.ok(light >= 0.85 && light <= 1, `brightness ${light}`);
     });
     await t.check('The solicitor’s letter lies among the books in the study, and Vera can then be asked about it', async () => {
       await t.open('phone', { save: saved(1, { stopAt: 0, room: 'study' }) }); await carryOn(t); await t.examine('deeds_letter'); await t.sees('The solicitor’s letter');
@@ -507,7 +509,7 @@ await all(tapOn(t), tapOn(b));
     });
     await t.check('Private notes can be written and are kept', async () => {
       await t.view.getByLabel('Your private notes').fill('We was awake, as said.');
-      await t.press('Close the pages'); await t.sees('Pass the screen to Reed, who holds the lantern. Everyone may look.'); await t.press(TEXT.sharedButton); await t.walking();
+      await t.press('Close the pages'); await t.sees('Pass the screen to Reed, who holds the lantern. Everyone may look.'); await t.press(TEXT.sharedButton); await backToTheManor(t);
       assert.equal(await t.game(g => g.privatePages('ash').note), 'We was awake, as said.');
     });
     await t.check('“Pass the lantern” ends a turn early', async () => { await t.press('Pass the lantern'); await t.press('I am Cole'); await t.press('Close'); await t.walking(); assert.equal(await t.game(g => g.active), 'third'); });
@@ -685,7 +687,7 @@ await all(tapOn(t), tapOn(b));
   ]) },
 
   'moments-2': { group: 'Staged moments in the house', play: t => moments(t, [
-      ['Iris is found kneeling at the study fire', 'ev_carbon', 'study', /Iris is kneeling at the study grate/],
+      ['Iris is found standing at the study fire', 'ev_carbon', 'study', /standing at the study grate/],
       ['Felix stands at the terrace door', 'ev_terrace', 'garden', /Felix is standing at the terrace door/],
   ]) },
 
@@ -716,8 +718,8 @@ await all(tapOn(t), tapOn(b));
       await t.check(`On ${kinds[size]} (${SIZES[size].width} by ${SIZES[size].height}) nothing is cut off, too small to read or too small to press`, async () => {
         await look('walking');
         for (const [open, name] of [[/^Hint/, 'hint'], [/^Map/, 'map'], [/^Case book/, 'case book'], [/^Menu/, 'menu']]) { await t.press(open); await look(name); if (name !== 'menu') { await t.press('Close'); await t.page.waitForTimeout(300); } }
-        await t.press('Settings'); await look('settings'); await t.press('Close'); await t.page.waitForTimeout(300);
-        await t.press(/^Menu/); await t.press('How to play'); await look('help'); await t.press('Close'); await t.page.waitForTimeout(300);
+        await t.press('Settings'); await look('settings'); await t.press('Close');
+        await t.press('How to play'); await look('help'); await t.press('Close'); await t.press('Return to the manor'); await t.page.waitForTimeout(300);
         await t.press(/^Case book/); await t.view.getByRole('tab', { name: 'Felix' }).click(); await look('statements');
         assert.equal(JSON.stringify(faults), '{}');
       });
@@ -856,7 +858,7 @@ await all(tapOn(t), tapOn(b));
     });
     await t.check('The slider in the settings moves it too, and fits a phone', async () => {
       await t.open('phone', start('hall')); await carryOn(t); const a = (await settled()).zoom;
-      await t.press('Menu'); await t.press('Settings'); await t.view.getByLabel(/^Zoom/).fill('100'); assert.deepEqual(await t.layoutFaults(), []); await t.press('Close'); await t.walking();
+      await t.press('Menu'); await t.press('Settings'); await t.view.getByLabel(/^Zoom/).fill('100'); assert.deepEqual(await t.layoutFaults(), []); await t.press('Close'); await backToTheManor(t);
       assert.ok((await settled()).zoom > a * 1.5);
     });
   } },
