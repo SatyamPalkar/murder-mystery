@@ -789,6 +789,40 @@ await all(tapOn(t), tapOn(b));
     });
   } },
 
+  small: { group: 'Small things', async play(t) {
+    const at = () => t.view.evaluate(() => { const p = __game.world.scene.player; return [Math.round(p.x), Math.round(p.y)]; });
+    const standAt = id => t.view.evaluate(id => { const s = __game.world.scene, [x, y] = s.room.clues[id].stand; s.player.halt(); s.player.x = x; s.player.y = y; }, id);
+    const still = async () => { for (let last = '', now; (now = String(await at())) !== last; last = now) await t.page.waitForTimeout(500); return at(); };
+    await t.open('desktop', start('study')); await carryOn(t);
+    await t.check('After a panel is opened and closed with the mouse, the keys walk and pick things up straight away', async () => {
+      await t.view.getByRole('button', { name: /^Case book/ }).click(); await t.sees('Evidence'); await closeCard(t); await t.walking();
+      const [x] = await at(); await t.page.keyboard.down('ArrowLeft'); await t.page.waitForTimeout(700); await t.page.keyboard.up('ArrowLeft');
+      const [now] = await still(); assert.ok(now < x - 20, `${x} to ${now}`);
+      await standAt('torn_envelope'); await t.sees('Papers on the desk'); await t.page.keyboard.press('e'); await t.sees('An empty envelope'); await closeCard(t); await t.walking();
+    });
+    await t.check('The dials of the red box stay where they were left, and the letters can be read beside them', async () => {
+      const dials = () => t.top.locator('[role=spinbutton], .dial').evaluateAll(all => all.map(d => d.getAttribute('aria-valuetext') || d.textContent).join('|'));
+      const openBox = async () => { await t.view.evaluate(() => { __game.world.scene.interact({ kind: 'clue', id: 'dispatch_box' }); }); await t.sees('Try the lid'); };
+      await openBox(); const first = await dials(); await t.top.getByRole('button', { name: /next|up|forward/i }).first().click(); const turned = await dials(); assert.notEqual(turned, first);
+      await t.press(/^Read (my|private) letters/); await t.sees(/Private pages|private/i); await closeCard(t);
+      await t.page.keyboard.press('Escape'); await t.walking(); await openBox(); assert.equal(await dials(), turned); await t.page.keyboard.press('Escape'); await t.walking();
+    });
+    await t.check('Going on with a case puts the detective back where they stood', async () => {
+      await standAt('deeds_letter'); await t.page.waitForTimeout(1500); const before = await still(); await t.reload(); await carryOn(t); const after = await at();
+      assert.ok(Math.hypot(before[0] - after[0], before[1] - after[1]) < 30, `${before} became ${after}`);
+    });
+    await t.check('Showing a clue to a guest says in plain words what was shown', async () => {
+      await t.open('desktop', start('music', g => { g.enterRoom('study'); settle(g); g.inspect('body'); settle(g); g.enterRoom('music'); settle(g); })); await carryOn(t);
+      await t.view.evaluate(() => { __game.world.scene.interact({ kind: 'guest', id: 'felix' }); }); await t.press('Show evidence'); await t.press(/Edmund Vale/); await t.sees('You tell them how Edmund died.');
+    });
+    await t.open('phone', start('study')); await carryOn(t);
+    await t.check('On a phone, the tap that closes a panel does not also send the detective walking', async () => {
+      await still(); const before = await at(); await t.view.getByRole('button', { name: /^Map/ }).tap(); await t.sees('You are here'); await t.page.waitForTimeout(500);
+      await t.page.touchscreen.tap(195, 12); await t.walking(); await t.page.waitForTimeout(900); const after = await at();
+      assert.ok(Math.hypot(before[0] - after[0], before[1] - after[1]) < 3, `${before} became ${after}`);
+    });
+  } },
+
   view: { group: 'How much of the room you see', async play(t) {
     const seen = () => t.view.evaluate(() => { const { lens: { view: v }, player: p } = __game.world.scene; return { width: v.w / 1512, zoom: 1 / v.unit, tall: (p.box[3] - p.box[1]) / v.unit }; });
     const settled = async () => { for (let last = 0, now; (now = (await seen()).zoom) && Math.abs(now - last) > .001; last = now) await t.page.waitForTimeout(400); return seen(); };

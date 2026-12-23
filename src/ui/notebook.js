@@ -75,6 +75,6 @@ function statements(guest) {
   const said = game.statements(guest.id);
   return [
     h('div', { class: 'guest-head' }, face(guest.id), h('div', {}, h('h3', {}, guest.name), h('p', { class: 'fine' }, guest.role), game.isSilent(guest.id) && h('p', { class: 'fine' }, 'Accused. Will say no more.'))),
-    said.length ? h('dl', { class: 'said' }, said.map(s => h('div', {}, h('dt', {}, s.about), s.lines.map(l => h('dd', {}, l))))) : h('p', { class: 'empty' }, `You have not questioned ${guest.name} yet.`),
+    said.length ? h('dl', { class: 'said' }, said.map(s => h('div', {}, h('dt', {}, s.about), s.seen && h('dd', { class: 'seen' }, s.seen), s.lines.map(l => h('dd', {}, l))))) : h('p', { class: 'empty' }, `You have not questioned ${guest.name} yet.`),
   ];
 }

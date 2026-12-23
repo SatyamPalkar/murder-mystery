@@ -119,7 +119,7 @@ export function helpScreen() {
         item('hint', 'Ask for help', `${touch ? 'Tap the lamp' : 'Press H'} for a hint. The first two about each clue are free. The third weakens your case, and says so first.`),
         item('seal', 'The Black Ledger', 'Three times tonight a collector will offer each of you a private deal. Every deal weakens the case, and nobody’s vote is read out until the end.'),
         item('lock', 'Name the killer', `${TEXT.chargeHelp} ${TEXT.chargeHead}`)),
-      h('p', { class: 'fine' }, 'With two or more players, three discoveries on one shared screen end a turn. Online, everyone walks and searches at once. The case saves itself as you play.'),
+      h('p', { class: 'fine' }, 'With friends, three discoveries on one shared screen end a turn. Online, everyone walks and searches at once. The case saves itself as you play.'),
     ],
   });
 }

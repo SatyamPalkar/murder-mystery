@@ -70,6 +70,11 @@ describe('Every ending can be reached', () => {
     return game.ending();
   };
   test('Confession: a perfect charge with a strong case', () => assert.equal(play(2, undefined, {}).scene, story.endings.confession));
+  test('Confession: nobody looks at the scrap of silk if it was never found', () => {
+    const { game } = newTable(2);
+    investigate(game, { skip: ['torn_silk'] }); assert.ok(charge(game));
+    assert.doesNotMatch(game.ending().scene.beats[0].text, /silk/);
+  });
   test('Arrest: a perfect charge weakened by deals with the collector', () => assert.equal(play(2, deal, {}).scene, story.endings.arrest));
   test('Arrest: the right killer but part of the charge fails twice', () => {
     assert.equal(play(1, undefined, { answers: { why: 'fame' } }, { answers: { why: 'old_love' } }).scene, story.endings.arrest);

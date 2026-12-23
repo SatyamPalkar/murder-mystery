@@ -103,6 +103,10 @@ export const TEXT = {
   pointer: 'Something still lies unseen in the {room}.',
   pointerDone: 'Look again at “{clue}”. It will stand as proof.',
   envelopeFoot: 'It is true. Whether you tell the others is your affair.',
+  envelopeFootSolo: 'It is true, and nobody else will ever know that you were told.',
+  // Under the choices of a vote. Never the debt as it stands: with friends that would give the votes away.
+  stands: 'You each began the night owing 6. Fewer is better.',
+  standsSolo: 'You began the night owing 6. Owe 2 or fewer at dawn and you walk free.',
   // The charge. No line may say or hint that the evidence is enough.
   chargeGate: 'Before you can name anyone, you must {needs}.', // filled by chargeGate()
   chargeLocked: 'Before you can name anyone, you must find {count} more clues.',

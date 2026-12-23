@@ -84,12 +84,12 @@ function doorScreen() {
       return [
         roomBackdrop('cloakroom'), rain(),
         h('div', { class: 'setup door' },
-          h('header', {}, h('h2', {}, 'Play online with friends'), h('p', {}, 'Two to four players, each on their own device. Everyone walks the manor at once, shares one case book, and votes in private.')),
+          h('header', {}, h('h2', {}, invited ? 'Join your friends at Blackmere' : 'Play online with friends'), h('p', {}, 'Two to four players, each on their own device. Everyone walks the manor at once, shares one case book, and votes in private.')),
           h('label', { class: 'door-name' }, h('span', {}, 'Your name'), name),
           says,
           h('div', { class: 'door-ways' },
-            h('section', {}, h('h3', {}, 'Start a table'), h('p', {}, 'You get a code to send to your friends. Keep your game open while you all play.'), start),
-            h('section', {}, h('h3', {}, 'Join a friend'), h('p', {}, 'Type the code they sent you.'), h('div', { class: 'join-row' }, code, join))),
+            !invited && h('section', {}, h('h3', {}, 'Start a table'), h('p', {}, 'You get a code to send to your friends. Keep your game open while you all play.'), start),
+            h('section', {}, h('h3', {}, invited ? 'Your table' : 'Join a friend'), h('p', {}, invited ? 'The code is filled in already.' : 'Type the code they sent you.'), h('div', { class: 'join-row' }, code, join))),
           h('div', { class: 'row' }, button('Back', () => { online.leave(); panel.close(false); }))),
       ];
     },

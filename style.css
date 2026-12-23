@@ -682,3 +682,5 @@ input[type='range'] { flex: 1; min-width: 0; height: 44px; accent-color: var(--g
 /* ---- low screens: news stands in the corner, not over the detective ------------------------------- */
 @media (max-height: 500px) { .notes { left: calc(12px + var(--safe-l)); transform: none; justify-items: start; width: min(320px, 44%); } }
 .setup, .opening-words { box-sizing: border-box; border: 0 solid transparent; border-left-width: var(--safe-l); border-right-width: var(--safe-r); }
+.said .seen { font-style: italic; opacity: .75; }
+@media (max-width: 400px) { .map-room { padding: 7px; } .map-room .icon { top: 4px; right: 4px; width: 16px; height: 16px; } .map-room.here { padding-top: 22px; } }

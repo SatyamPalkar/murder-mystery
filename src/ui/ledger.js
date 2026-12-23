@@ -33,7 +33,7 @@ async function interrupt() {
 }
 
 function ballot(round, id) {
-  const { title, intro, choices } = game.ballot(round, id);
+  const { title, intro, stands, choices } = game.ballot(round, id);
   audio.play('heartbeat');
   return secretPanel({
     label: title, className: 'ballot ledger-look',
@@ -47,6 +47,7 @@ function ballot(round, id) {
         h('p', { class: 'eyebrow' }, game.nameOf(id)),
         h('h2', {}, title), h('p', { class: 'ballot-intro' }, intro),
         arrowsBetween(h('div', { class: 'ballot-choices' }, choices.map((c, i) => holdButton({ label: c.label, note: c.note, onSeal: () => seal(c.key), 'data-focus': i === 0 })))),
+        h('p', { class: 'fine' }, stands),
         h('p', { class: 'fine' }, game.settings.tapToSeal ? 'Tap twice to seal. This cannot be undone.' : TEXT.hold),
       ];
     },

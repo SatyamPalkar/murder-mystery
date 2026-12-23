@@ -60,7 +60,7 @@ export function lettersScreen(id) {
   });
 }
 
-const envelopePaper = e => h('article', { class: 'letter envelope' }, h('p', {}, e.text), h('p', { class: 'fine' }, e.foot));
+const envelopePaper = e => h('article', { class: 'letter envelope' }, h('p', {}, e.text), h('p', { class: 'fine' }, game.solo ? TEXT.envelopeFootSolo : e.foot));
 
 /** Shows a waiting envelope, if there is one. The caller has already made sure the right person is looking. */
 export async function openEnvelope(id) {

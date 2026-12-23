@@ -73,7 +73,7 @@ export async function talkScreen(guestId) {
     const line = game.showEvidence(clue.id, guestId);
     if (!line) return;
     audio.play('paper');
-    speak([line], `You show ${clue.title.replace(/^(The|A|An) /, m => m.toLowerCase())}.`);
+    speak([line], clue.shown);
   }
 
   async function solve() {

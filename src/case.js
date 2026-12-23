@@ -342,11 +342,12 @@ export class Case {
       this.#save();
     }
     const puzzle = this.story.puzzles.find(p => p.requires.includes(questionId) && this.puzzleOpen(p.id));
-    return { lines: this.#answerLines(q), isNew, puzzle };
+    return { lines: this.#answerLines(q, isNew), isNew, puzzle };
   }
-  #answerLines(q) {
+  /** `first`: what they do before they answer is seen only the first time. */
+  #answerLines(q, first) {
     if (q.after && this.done(q.after.requires)) return q.after.answer.map(a => ({ ...a, speaker: q.guest })); // the old story no longer stands
-    return [...(q.once ? [{ expr: q.answer[0].expr, text: q.once }] : []), ...q.answer.map(a => ({ ...a, speaker: q.guest }))];
+    return [...(q.once && first ? [{ expr: q.answer[0].expr, text: q.once, of: q.guest }] : []), ...q.answer.map(a => ({ ...a, speaker: q.guest }))];
   }
 
   /** Show a found clue to a guest. Always free. */
@@ -376,7 +377,7 @@ export class Case {
   /** The shared record of what a guest has said: answers, then remarks on evidence. */
   statements(guestId) {
     const guest = this.guest(guestId);
-    const answers = guest.questions.filter(q => this.state.asked.has(q.id)).map(q => ({ about: q.text, lines: q.answer.map(a => a.text) }));
+    const answers = guest.questions.filter(q => this.state.asked.has(q.id)).map(q => ({ about: q.text, seen: q.once, lines: q.answer.map(a => a.text) }));
     const remarks = [...this.state.shown].map(k => k.split('|')).filter(k => k[1] === guestId).map(([clueId, , after]) => {
       const entry = this.story.confront[clueId]?.[guestId];
       const line = entry ? (after ? entry.after : entry) : guest.default[clueId.length % 2];
@@ -394,7 +395,7 @@ export class Case {
   ballot(round, id) {
     const vote = this.rules.VOTES[round], words = this.solo ? vote.solo : vote;
     return {
-      title: vote.title, intro: words.intro,
+      title: vote.title, intro: words.intro, stands: this.solo ? this.rules.TEXT.standsSolo : this.rules.TEXT.stands,
       choices: this.rules.voteOrder(round, this.ids.indexOf(id), this.state.seed).map(key => ({ key, ...words[key] })),
     };
   }
@@ -509,9 +510,14 @@ export class Case {
     return {
       result,
       pages: this.rules.revealPages(result, s.names, s.envelopes),
-      scene: wrong || this.story.endings[result.ending],
+      scene: this.#asFound(wrong || this.story.endings[result.ending]),
       missed: this.story.clues.filter(c => !s.found.has(c.id)).map(({ id, title, shortNote, room }) => ({ id, title, shortNote, room })),
     };
+  }
+  /** A line that speaks of a clue nobody found is put another way. */
+  #asFound(scene) {
+const missing = b => b.without && !this.state.found.has(b.without.clue);
+    return scene.beats.some(missing) ? { ...scene, beats: scene.beats.map(b => (missing(b) ? { ...b, text: b.without.text } : b)) } : scene;
   }
   get endingPage() { return this.online ? this.#mine.page : this.state.endingPage; }
   turnEndingPage(page) {

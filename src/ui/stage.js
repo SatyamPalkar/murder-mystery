@@ -14,8 +14,9 @@ export function createStage() {
   const el = h('div', { class: 'stage' }, cast, box);
   let shown = null, typing = null, advance = null;
 
-  function bring(speaker, expr) {
-    if (!speaker) { cast.classList.add('narrating'); shown?.talk(false); return; }
+  /** `of`: a line about what somebody in view is doing, so their face goes with it. */
+  function bring(speaker, expr, of) {
+    if (!speaker) { if (of && shown?.id === of) shown.mood(expr); else cast.classList.add('narrating'); shown?.talk(false); return; }
     cast.classList.remove('narrating');
     if (shown?.id === speaker) { shown.mood(expr); return; }
     const old = shown?.el;
@@ -35,8 +36,8 @@ export function createStage() {
     /** Puts someone in view before they speak. */
     bring,
     /** Says one line. Resolves when the player moves on, or as soon as it is typed if `hold` is true. */
-    async say({ speaker, expr = 'calm', text: words }, { hold = false } = {}) {
-      bring(speaker, expr);
+    async say({ speaker, of, expr = 'calm', text: words }, { hold = false } = {}) {
+      bring(speaker, expr, of);
       name.textContent = speaker ? game.nameOf(speaker) : '';
       box.classList.toggle('narration', !speaker);
       more.hidden = false;
