@@ -1456,6 +1456,142 @@
   "screenshot": null
  },
  {
+  "part": "moving",
+  "group": "How people move",
+  "name": "A walk begins on the first frame, and ends with the feet together on the place that was tapped",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/moving-01.jpg"
+ },
+ {
+  "part": "moving",
+  "group": "How people move",
+  "name": "Each footstep is heard as a foot lands",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/moving-02.jpg"
+ },
+ {
+  "part": "moving",
+  "group": "How people move",
+  "name": "A person turning round passes through the views between, by way of their face",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/moving-03.jpg"
+ },
+ {
+  "part": "moving",
+  "group": "How people move",
+  "name": "Once the detective has stopped, the view stops too, and stays there",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/moving-04.jpg"
+ },
+ {
+  "part": "moving",
+  "group": "How people move",
+  "name": "Four detectives walk as a loose group: nobody jumps, and nobody stands inside another",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/moving-05.jpg"
+ },
+ {
+  "part": "moving",
+  "group": "How people move",
+  "name": "The detective turns to a thing, and only then does the panel open",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/moving-06.jpg"
+ },
+ {
+  "part": "moving",
+  "group": "How people move",
+  "name": "Nothing went wrong behind the scenes, and nothing was fetched from another site",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "part": "view",
+  "group": "How much of the room you see",
+  "name": "To begin with, a computer shows the whole width, and people are easy to see",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/view-01.jpg"
+ },
+ {
+  "part": "view",
+  "group": "How much of the room you see",
+  "name": "To begin with, a tablet shows nearly the whole width, and people are easy to see",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/view-02.jpg"
+ },
+ {
+  "part": "view",
+  "group": "How much of the room you see",
+  "name": "To begin with, a phone shows two fifths of the width, and people are easy to see",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/view-03.jpg"
+ },
+ {
+  "part": "view",
+  "group": "How much of the room you see",
+  "name": "To begin with, a phone on its side shows most of the width, and people are easy to see",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/view-04.jpg"
+ },
+ {
+  "part": "view",
+  "group": "How much of the room you see",
+  "name": "Two fingers bring the view nearer and take it further away, without walking off",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/view-05.jpg"
+ },
+ {
+  "part": "view",
+  "group": "How much of the room you see",
+  "name": "With the view as far away as it goes, a clue can still be tapped on a phone",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/view-06.jpg"
+ },
+ {
+  "part": "view",
+  "group": "How much of the room you see",
+  "name": "The wheel and the + and − keys do the same on a computer",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/view-07.jpg"
+ },
+ {
+  "part": "view",
+  "group": "How much of the room you see",
+  "name": "The zoom is remembered after a reload",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/view-08.jpg"
+ },
+ {
+  "part": "view",
+  "group": "How much of the room you see",
+  "name": "The slider in the settings moves it too, and fits a phone",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/view-09.jpg"
+ },
+ {
+  "part": "view",
+  "group": "How much of the room you see",
+  "name": "Nothing went wrong behind the scenes, and nothing was fetched from another site",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
   "part": "frames",
   "group": "Saves, blocked storage and other conditions",
   "name": "The game plays inside another page",
@@ -1961,6 +2097,244 @@
  {
   "group": "Playing online",
   "name": "The case this browser had of its own is left alone, and is back afterwards",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "People can get everywhere they are needed",
+  "name": "From every door of the hall there is a way to every other door, clue and guest",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "People can get everywhere they are needed",
+  "name": "From every door of the music there is a way to every other door, clue and guest",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "People can get everywhere they are needed",
+  "name": "From every door of the study there is a way to every other door, clue and guest",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "People can get everywhere they are needed",
+  "name": "From every door of the garden there is a way to every other door, clue and guest",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "People can get everywhere they are needed",
+  "name": "From every door of the gallery there is a way to every other door, clue and guest",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "People can get everywhere they are needed",
+  "name": "From every door of the cloakroom there is a way to every other door, clue and guest",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "People can get everywhere they are needed",
+  "name": "Every door leads back",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "Nobody stands in the furniture",
+  "name": "No floor in the hall is so near a piece that legs would be in it",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "Nobody stands in the furniture",
+  "name": "No floor in the music is so near a piece that legs would be in it",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "Nobody stands in the furniture",
+  "name": "No floor in the study is so near a piece that legs would be in it",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "Nobody stands in the furniture",
+  "name": "No floor in the garden is so near a piece that legs would be in it",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "Nobody stands in the furniture",
+  "name": "No floor in the gallery is so near a piece that legs would be in it",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "Nobody stands in the furniture",
+  "name": "No floor in the cloakroom is so near a piece that legs would be in it",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "Nobody stands in the furniture",
+  "name": "In the hall legs are never drawn over a piece that comes down lower than the feet",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "Nobody stands in the furniture",
+  "name": "In the music legs are never drawn over a piece that comes down lower than the feet",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "Nobody stands in the furniture",
+  "name": "In the study legs are never drawn over a piece that comes down lower than the feet",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "Nobody stands in the furniture",
+  "name": "In the garden legs are never drawn over a piece that comes down lower than the feet",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "Nobody stands in the furniture",
+  "name": "In the gallery legs are never drawn over a piece that comes down lower than the feet",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "Nobody stands in the furniture",
+  "name": "In the cloakroom legs are never drawn over a piece that comes down lower than the feet",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "Nobody stands in the furniture",
+  "name": "Somebody put down inside a piece walks out of it, and nobody walks into one",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "Nobody stands in the furniture",
+  "name": "Somebody led across a room goes round what is in the way",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "Furniture hides whoever is behind it",
+  "name": "Every piece in the hall is cut out",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "Furniture hides whoever is behind it",
+  "name": "Every piece in the music is cut out",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "Furniture hides whoever is behind it",
+  "name": "Every piece in the study is cut out",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "Furniture hides whoever is behind it",
+  "name": "Every piece in the garden is cut out",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "Furniture hides whoever is behind it",
+  "name": "Every piece in the gallery is cut out",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "Furniture hides whoever is behind it",
+  "name": "Every piece in the cloakroom is cut out",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "Furniture hides whoever is behind it",
+  "name": "Every cut-out in the hall stands where it is painted",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "Furniture hides whoever is behind it",
+  "name": "Every cut-out in the music stands where it is painted",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "Furniture hides whoever is behind it",
+  "name": "Every cut-out in the study stands where it is painted",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "Furniture hides whoever is behind it",
+  "name": "Every cut-out in the garden stands where it is painted",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "Furniture hides whoever is behind it",
+  "name": "Every cut-out in the gallery stands where it is painted",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "Furniture hides whoever is behind it",
+  "name": "Every cut-out in the cloakroom stands where it is painted",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "Furniture hides whoever is behind it",
+  "name": "Things that lie on furniture are drawn after it, and before whoever stands at it",
   "status": "pass",
   "detail": "",
   "screenshot": null
