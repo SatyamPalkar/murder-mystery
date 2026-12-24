@@ -4,6 +4,7 @@ import { h } from './dom.js';
 import { typeInto } from './typing.js';
 import { portrait, preloadPortraits } from './portrait.js';
 import { game } from '../case.js';
+import { voice } from '../voice.js';
 
 export function createStage() {
   const cast = h('div', { class: 'stage-cast' });
@@ -35,15 +36,16 @@ export function createStage() {
     el,
     /** Puts someone in view before they speak. */
     bring,
-    /** Says one line. Resolves when the player moves on, or as soon as it is typed if `hold` is true. */
-    async say({ speaker, of, expr = 'calm', text: words }, { hold = false } = {}) {
+    /** Says one line. Resolves when the player moves on, or as soon as it is typed if `hold` is true. `before`: what the narrator says first. */
+    async say({ speaker, of, expr = 'calm', text: words }, { hold = false, before = [] } = {}) {
       bring(speaker, expr, of);
       name.textContent = speaker ? game.nameOf(speaker) : '';
       box.classList.toggle('narration', !speaker);
       more.hidden = false;
       if (!hold || !el.contains(document.activeElement)) more.focus({ preventScroll: true });
-      const voice = speaker && shown;
-      typing = typeInto(text, words, { onStart: () => voice?.talk(true), onStop: () => voice?.talk(false), onLetter: c => voice?.letter(c) });
+      const face = speaker && shown, line = { speaker, text: words }, aloud = voice.on && voice.has(line);
+      voice.say([before, line].flat(), { onLine: (who, level) => face?.listen(who === speaker ? level : null), onEnd: () => face?.listen(null) });
+      typing = typeInto(text, words, aloud ? {} : { onStart: () => face?.talk(true), onStop: () => face?.talk(false), onLetter: c => face?.letter(c) });
       box.classList.add('typing');
       await typing.done;
       box.classList.remove('typing');
@@ -57,5 +59,8 @@ export function createStage() {
 /** Plays a list of lines from the story, one tap at a time. */
 export async function playBeats(stage, beats) {
   for (const id of new Set(beats.map(b => b.speaker).filter(Boolean))) preloadPortraits(id, [...new Set(beats.filter(b => b.speaker === id).map(b => b.expr))]);
-  for (const beat of beats) await stage.say(beat);
+  for (const [i, beat] of beats.entries()) {
+    voice.ready(beat, beats[i + 1]);
+    await stage.say(beat);
+  }
 }

@@ -1,6 +1,7 @@
 // Puts the pieces together and looks after the loading screen.
 import { bus } from './bus.js';
 import { audio } from './audio.js';
+import { voice } from './voice.js';
 import { game } from './case.js';
 import { boot, world } from './world/index.js';
 import { startUI } from './ui/index.js';
@@ -9,7 +10,7 @@ const screen = document.getElementById('loading'), bar = screen.querySelector('i
 bus.on('progress', value => { bar.style.transform = `scaleX(${value})`; });
 
 for (const type of ['pointerdown', 'keydown']) window.addEventListener(type, () => audio.unlock(), { capture: true });
-window.__game = { game, world, audio, bus };
+window.__game = { game, world, audio, voice, bus };
 
 try {
   startUI();

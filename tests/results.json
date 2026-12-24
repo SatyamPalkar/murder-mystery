@@ -376,6 +376,78 @@
   "screenshot": null
  },
  {
+  "part": "online-away",
+  "group": "Playing online",
+  "name": "If the phone reloads the host’s page before the case begins, the table is still there under the same code",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/online-away-01.jpg"
+ },
+ {
+  "part": "online-away",
+  "group": "Playing online",
+  "name": "The friend comes back to it by itself, in the same chair",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/online-away-02.jpg"
+ },
+ {
+  "part": "online-away",
+  "group": "Playing online",
+  "name": "A friend who comes while the host is away waits at the door, and is told why",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/online-away-03.jpg"
+ },
+ {
+  "part": "online-away",
+  "group": "Playing online",
+  "name": "Everyone is at the table again as soon as the host comes back",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/online-away-04.jpg"
+ },
+ {
+  "part": "online-away",
+  "group": "Playing online",
+  "name": "The host’s own invitation opens their table in the new tab, and the old tab lets go of it",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/online-away-05.jpg"
+ },
+ {
+  "part": "online-away",
+  "group": "Playing online",
+  "name": "A friend who is away keeps their chair, but holds nobody up",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/online-away-06.jpg"
+ },
+ {
+  "part": "online-away",
+  "group": "Playing online",
+  "name": "The case begins for those who are there",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/online-away-07.jpg"
+ },
+ {
+  "part": "online-away",
+  "group": "Playing online",
+  "name": "A reload during the case brings the host straight back into it",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/online-away-08.jpg"
+ },
+ {
+  "part": "online-away",
+  "group": "Playing online",
+  "name": "Nothing went wrong behind the scenes, and nothing was fetched from another site",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
   "part": "online-end",
   "group": "Playing online",
   "name": "Three players go back to a case that is nearly solved",
@@ -1640,6 +1712,102 @@
   "screenshot": null
  },
  {
+  "part": "narrator",
+  "group": "The narrator and the voices",
+  "name": "A detective is introduced aloud when chosen, and the opening is told part by part",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/narrator-01.jpg"
+ },
+ {
+  "part": "narrator",
+  "group": "The narrator and the voices",
+  "name": "Your private letters, the rules and the first room are read to you",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/narrator-02.jpg"
+ },
+ {
+  "part": "narrator",
+  "group": "The narrator and the voices",
+  "name": "A clue is read out in full, and can be stopped and heard again",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/narrator-03.jpg"
+ },
+ {
+  "part": "narrator",
+  "group": "The narrator and the voices",
+  "name": "Closing the card stops the reading",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/narrator-04.jpg"
+ },
+ {
+  "part": "narrator",
+  "group": "The narrator and the voices",
+  "name": "A guest is introduced, then answers in a voice of their own, and the lips follow it",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/narrator-05.jpg"
+ },
+ {
+  "part": "narrator",
+  "group": "The narrator and the voices",
+  "name": "Leaving the conversation ends it",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/narrator-06.jpg"
+ },
+ {
+  "part": "narrator",
+  "group": "The narrator and the voices",
+  "name": "Coming back to a room, the narrator has something new to say each time",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/narrator-07.jpg"
+ },
+ {
+  "part": "narrator",
+  "group": "The narrator and the voices",
+  "name": "The voices can be turned off in the settings",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/narrator-08.jpg"
+ },
+ {
+  "part": "narrator",
+  "group": "The narrator and the voices",
+  "name": "On a shared screen, private letters are not read out loud",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/narrator-09.jpg"
+ },
+ {
+  "part": "narrator",
+  "group": "The narrator and the voices",
+  "name": "The reading button fits the clue card and the letters on a phone",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/narrator-10.jpg"
+ },
+ {
+  "part": "narrator",
+  "group": "The narrator and the voices",
+  "name": "If a recording cannot be fetched, the words still come and the game goes on",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/narrator-11.jpg"
+ },
+ {
+  "part": "narrator",
+  "group": "The narrator and the voices",
+  "name": "Nothing went wrong behind the scenes, and nothing was fetched from another site",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
   "part": "frames",
   "group": "Saves, blocked storage and other conditions",
   "name": "The game plays inside another page",
@@ -2633,6 +2801,41 @@
   "screenshot": null
  },
  {
+  "group": "The spoken lines",
+  "name": "Every line has been recorded in the words the game now uses",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "The spoken lines",
+  "name": "No recording is left over from a line that has changed",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "The spoken lines",
+  "name": "Every recording is about as long as its words take to say",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "The spoken lines",
+  "name": "Times, money and marks are written out for the reader",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "The spoken lines",
+  "name": "Every room has something new to say on the second and third return",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
   "group": "Not tested",
   "name": "Playing online between different homes",
   "status": "not_tested",
@@ -2655,7 +2858,7 @@
  },
  {
   "group": "Not tested",
-  "name": "How the sound and music actually sound",
+  "name": "How the sound, the music and the voices actually sound",
   "status": "not_tested",
   "detail": "The tests cannot listen.",
   "screenshot": null

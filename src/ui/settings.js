@@ -5,13 +5,16 @@ import { typeInto } from './typing.js';
 import { game, TEXT_SPEEDS } from '../case.js';
 import { audio } from '../audio.js';
 import { world } from '../world/index.js';
+import { voice } from '../voice.js';
+import { title } from '../data/story.js';
 
-export const CREDIT = 'Made with Phaser 3, © Phaser Studio Inc. and contributors, and PeerJS, © Michelle Bu and Eric Zhang. People based on Microsoft Rocketbox avatars, © Microsoft. All under the MIT licence.';
+export const CREDIT = 'Made with Phaser 3, © Phaser Studio Inc. and contributors, and PeerJS, © Michelle Bu and Eric Zhang. People based on Microsoft Rocketbox avatars, © Microsoft. All under the MIT licence. Voices made with Kokoro, © hexgrad, under the Apache 2.0 licence.';
 const SPEED_NAMES = { slow: 'Slow', normal: 'Normal', fast: 'Fast', instant: 'At once' };
 
 export function applySettings() {
   document.documentElement.classList.toggle('still', game.settings.reducedMotion);
   audio.setVolumes(game.settings);
+  if (!game.settings.voice) voice.stop();
 }
 
 const change = patch => { game.setSettings(patch); applySettings(); };
@@ -23,7 +26,7 @@ export function settingsScreen() {
     return h('label', { class: 'setting' }, h('span', {}, label), h('input', {
       type: 'range', min: 0, max: 100, step: 5, value: game.settings[key] * 100,
       oninput: e => { change({ [key]: e.target.value / 100 }); out.textContent = level(game.settings[key]); },
-      onchange: () => key === 'sound' && audio.play('click'),
+      onchange: () => { if (key === 'sound') audio.play('click'); if (key === 'voice') voice.say(title.tagline); },
     }), out);
   };
   const nearness = () => `${Math.round(world.nearness * 100)}%`, near = h('output', {}, nearness());
@@ -40,7 +43,7 @@ export function settingsScreen() {
     label: 'Settings', kind: 'sheet', className: 'settings',
     build: () => [
       h('h2', {}, 'Settings'),
-      slider('sound', 'Sounds'), slider('music', 'Music'), zoom, h('p', { class: 'fine' }, 'You can also zoom with two fingers, the mouse wheel, or + and −.'), speeds, sample,
+      slider('voice', 'Narrator and voices'), slider('sound', 'Sounds'), slider('music', 'Music'), zoom, h('p', { class: 'fine' }, 'You can also zoom with two fingers, the mouse wheel, or + and −.'), speeds, sample,
       toggle('reducedMotion', 'Reduce movement', 'No rain, drifting or typing text'),
       toggle('tapToSeal', 'Tap twice instead of holding', 'For votes and for signing a charge'),
       h('p', { class: 'fine' }, CREDIT),

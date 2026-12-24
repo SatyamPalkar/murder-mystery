@@ -9,7 +9,7 @@ const SAVE_VERSION = 1;
 const NOTE_LIMIT = 4000;
 const NAME_LIMIT = 14;
 
-export const DEFAULT_SETTINGS = { sound: 0.8, music: 0.6, textSpeed: 'normal', zoom: 1, reducedMotion: false, tapToSeal: false };
+export const DEFAULT_SETTINGS = { sound: 0.8, music: 0.6, voice: 0.9, textSpeed: 'normal', zoom: 1, reducedMotion: false, tapToSeal: false };
 export const TEXT_SPEEDS = ['slow', 'normal', 'fast', 'instant'];
 
 /** Doors of the manor. `needs` is a clue that must be found before the way is open. */
@@ -699,6 +699,7 @@ function cleanSettings(raw) {
   return {
     sound: volume(raw?.sound, DEFAULT_SETTINGS.sound),
     music: volume(raw?.music, DEFAULT_SETTINGS.music),
+    voice: volume(raw?.voice, DEFAULT_SETTINGS.voice),
     textSpeed: TEXT_SPEEDS.includes(raw?.textSpeed) ? raw.textSpeed : DEFAULT_SETTINGS.textSpeed,
     zoom: typeof raw?.zoom === 'number' && raw.zoom >= .2 && raw.zoom <= 5 ? raw.zoom : DEFAULT_SETTINGS.zoom,
     reducedMotion: raw?.reducedMotion === true,

@@ -2,6 +2,7 @@
 // Tab stays inside it, Escape closes it if it may be closed, and focus goes back where it came from.
 import { h, icon } from './dom.js';
 import { game } from '../case.js';
+import { voice } from '../voice.js';
 
 const LEAVE_MS = 220;
 const SETTLE_MS = 400; // the second press of a double click must not shut what the first one opened
@@ -26,9 +27,9 @@ export const anyPanel = () => stack.length > 0;
 /**
  * Opens a panel. `build(panel)` returns its contents. Await `panel.closed` for the value given to panel.close().
  * kind: 'card' (centred), 'sheet' (tall, for books and lists) or 'scene' (fills the screen).
- * outside: whether a press beside the panel closes it.
+ * outside: whether a press beside the panel closes it. What is being read aloud stops with the panel, unless `keepsVoice`.
  */
-export function openPanel({ label, kind = 'card', className = '', dismissible = true, outside = dismissible, secret = false, build }) {
+export function openPanel({ label, kind = 'card', className = '', dismissible = true, outside = dismissible, secret = false, keepsVoice = false, build }) {
   const previous = document.activeElement, byKeys = previous?.matches?.(':focus-visible'), since = performance.now();
   let settle;
   const panel = {
@@ -37,6 +38,7 @@ export function openPanel({ label, kind = 'card', className = '', dismissible = 
     close(value) {
       if (!stack.includes(panel)) return;
       stack.splice(stack.indexOf(panel), 1);
+      if (!keepsVoice) voice.stop();
       panel.layer.inert = true;
       panel.layer.classList.add('leaving');
       setTimeout(() => panel.layer.remove(), secret || game.settings.reducedMotion ? 0 : LEAVE_MS);

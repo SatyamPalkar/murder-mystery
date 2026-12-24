@@ -4,6 +4,7 @@ import { ask } from './panels.js';
 import { game } from '../case.js';
 import { audio } from '../audio.js';
 import { online } from '../net/online.js';
+import { voice } from '../voice.js';
 
 /** Closes with the id of the chosen item, or undefined to go back to the game. */
 export function menuScreen() {
@@ -24,6 +25,7 @@ export function hintScreen() {
       const body = h('div', { role: 'status' });
       const draw = () => {
         const { told, next, clue } = game.hint(), seen = clue ? told.length : 0;
+        if (told.length) voice.say(told.at(-1), { pause: 250 });
         body.replaceChildren(...told.map(t => h('p', { class: 'lead' }, t)),
           ...(next ? [h('div', { class: 'row' }, h('p', { class: 'fine' }, next.cost), button(next.button, () => { game.takeHint(clue.id, seen); audio.play('paper'); draw(); body.querySelector('button')?.focus(); }, { class: 'button primary', 'data-focus': true }))] : []));
       };

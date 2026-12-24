@@ -9,6 +9,7 @@ import { game } from '../case.js';
 import { title, detectives } from '../data/story.js';
 import { TEXT } from '../data/rules.js';
 import { audio } from '../audio.js';
+import { voice } from '../voice.js';
 import { online } from '../net/online.js';
 import { onlineScreen, resumeScreen, invitedTo } from './online.js';
 
@@ -64,6 +65,7 @@ const SEATS = ['First', 'Second', 'Third', 'Fourth'];
 /** Resolves with [{id, name}] in seat order, or undefined if the player goes back. */
 function setupScreen() {
   for (const d of detectives) preloadPortraits(d.id, ['calm']);
+  voice.say(title.tagline, { pause: 600 });
   return ask({
     label: 'Choose your detectives', kind: 'scene', className: 'setup-screen',
     build: panel => {
@@ -81,6 +83,7 @@ function setupScreen() {
       function toggle(id) {
         if (picked.includes(id)) picked.splice(picked.indexOf(id), 1); else picked.push(id);
         audio.play('click');
+        if (picked.includes(id)) voice.say(detectives.find(d => d.id === id).background, { pause: 150 });
         update();
       }
       function update() {
@@ -120,7 +123,7 @@ export function helpScreen() {
         item('hint', 'Ask for help', `${touch ? 'Tap the lamp' : 'Press H'} for a hint. The first two about each clue are free. The third weakens your case, and says so first.`),
         item('seal', 'The Black Ledger', 'Three times tonight a collector will offer each of you a private deal. Every deal weakens the case, and nobody’s vote is read out until the end.'),
         item('lock', 'Name the killer', `${TEXT.chargeHelp} ${TEXT.chargeHead}`)),
-      h('p', { class: 'fine' }, 'With friends, three discoveries on one shared screen end a turn. Online, everyone walks and searches at once. The case saves itself as you play.'),
+      h('p', { class: 'fine' }, 'With friends, three discoveries on one shared screen end a turn. Online, everyone walks and searches at once. The case saves itself as you play. The narrator’s voice can be turned down or off in the settings.'),
     ],
   });
 }

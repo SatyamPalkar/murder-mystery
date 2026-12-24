@@ -2,12 +2,14 @@
 import { h, button, icon } from './dom.js';
 import { ask } from './panels.js';
 import { roomBackdrop } from './closeup.js';
+import { listenButton } from './listen.js';
 import { rain } from './rain.js';
 import { typeInto } from './typing.js';
 import { game } from '../case.js';
 import { intro } from '../data/story.js';
 import { TEXT, NUMBERS, fill } from '../data/rules.js';
 import { audio } from '../audio.js';
+import { voice } from '../voice.js';
 
 export function openingScene() {
   return ask({
@@ -38,6 +40,8 @@ export function openingScene() {
         time.textContent = beat.time;
         stage.textContent = beat.stage;
         typing = typeInto(text, beat.text);
+        voice.say(beat.text, { pause: beat.sound ? 1300 : 500 });
+        voice.ready(intro[at + 1]?.text);
         [...dots.children].forEach((d, i) => d.classList.toggle('on', i <= at));
         dots.setAttribute('aria-label', `Part ${at + 1} of ${intro.length}`);
         if (at === intro.length - 1) next.textContent = 'Take up the lantern';
@@ -53,12 +57,12 @@ export function openingScene() {
 }
 
 export function ruleCard() {
+  const rule = game.solo ? TEXT.ruleSolo : fill(TEXT.rule, { target: NUMBERS.freeMarksPerPlayer * game.ids.length });
   return ask({
     label: 'The Black Ledger', className: 'rule-card ledger-look', dismissible: false,
     build: panel => [
       icon('seal'), h('h2', {}, 'The Black Ledger'),
-      h('p', {}, game.solo ? TEXT.ruleSolo : fill(TEXT.rule, { target: NUMBERS.freeMarksPerPlayer * game.ids.length })),
-      h('p', {}, TEXT.harmRule),
+      h('p', {}, rule), h('p', {}, TEXT.harmRule), listenButton([rule, TEXT.harmRule], { pause: 500 }),
       button(game.ownScreen ? 'Begin' : `${game.nameOf(game.active)} takes the lantern`, () => panel.close(), { class: 'button primary', 'data-focus': true }),
     ],
   });

@@ -22,13 +22,15 @@ export function startUI() {
   if (game.firstVisit && matchMedia('(prefers-reduced-motion: reduce)').matches) game.setSettings({ reducedMotion: true });
   applySettings();
 
+  const visits = {}; // how often a room was entered again since the page was opened
   bus.on('near', thing => hud.near(thing));
   bus.on('inspect', ({ id }) => director.inspect(id));
   bus.on('talk', ({ id }) => director.talk(id));
   bus.on('room', ({ id }) => {
-    const { first, later } = game.roomInfo(id), seen = game.beenTo(id);
+    const { first, later, again } = game.roomInfo(id), seen = game.beenTo(id), returns = [later, ...again];
     game.enterRoom(id);
-    hud.say(seen ? later : first);
+    const line = seen ? returns[(visits[id] = (visits[id] ?? -1) + 1) % returns.length] : first;
+    hud.say(line, game.next() ? [] : [line]); // whatever is about to happen here has a voice of its own
     director.arrive();
   });
 

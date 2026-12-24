@@ -8,6 +8,7 @@ import { face } from './portrait.js';
 import { CREDIT } from './settings.js';
 import { game } from '../case.js';
 import { audio } from '../audio.js';
+import { voice } from '../voice.js';
 import { truth } from '../data/story.js';
 
 const FATES = { together: 'Walks free', alone: 'Walks free', owned: 'Owned by the collector' };
@@ -41,7 +42,8 @@ async function scenePage(scene, ending) {
 }
 
 /** One page of the book. `parts` arrive one after another; the first tap brings the rest at once. */
-function bookPage(page, { parts, last }, at, total) {
+function bookPage(page, { parts, last, aloud, pause = 700 }, at, total) {
+  voice.say(aloud, { pause });
   return ask({
     label: page.title, kind: 'scene', className: `ending-page ending-${page.kind}`, dismissible: false,
     build: panel => {
@@ -75,7 +77,7 @@ function bookPage(page, { parts, last }, at, total) {
 const told = (tag, props, ...children) => h(tag, { ...props, class: `tell ${props.class || ''}` }, ...children);
 
 function votePage({ rows, line, told: envelopes, cost }) {
-  return { parts: [
+  return { aloud: [line, cost], pause: 700 + rows.length * 1100, parts: [
     rows.map(r => told('div', { class: `vote-row ${r.choice}`, 'data-pause': 1100, 'data-sound': 'page' },
       face(r.id), h('b', {}, r.name),
       h('span', { class: 'vote-card' }, h('span', { class: 'vote-back', 'aria-hidden': 'true' }), h('span', { class: 'vote-front' }, r.label)),
@@ -88,10 +90,10 @@ function votePage({ rows, line, told: envelopes, cost }) {
 const noChange = marks => (marks === 'no change' ? '0' : marks);
 const owes = n => (n < 0 ? `−${-n}` : String(n));
 
-const costPage = ({ line }) => ({ parts: [told('p', { class: 'lead' }, line)] });
+const costPage = ({ line }) => ({ aloud: [line], parts: [told('p', { class: 'lead' }, line)] });
 
-function fatePage({ rows, line }) {
-  return { parts: [
+function fatePage({ rows, line, aloud }) {
+  return { aloud: [aloud], pause: 1400 + rows.length * 900, parts: [
     told('div', { class: 'debts', role: 'table', 'aria-label': 'The debts' },
       h('div', { role: 'row', class: 'debt head' }, ['Detective', 'Ledger', 'Charge', 'Dawn', 'Owes'].map(t => h('span', { role: 'columnheader' }, t))),
       rows.map(r => h('div', { role: 'row', class: `debt ${r.fate}` }, h('span', { role: 'cell' }, r.name), [owes(r.ledger), noChange(r.signed), noChange(r.dawn), owes(r.marks)].map(v => h('span', { role: 'cell' }, v))))),
@@ -101,7 +103,7 @@ function fatePage({ rows, line }) {
 }
 
 function truthPage(missed) {
-  return { last: true, parts: [
+  return { last: true, aloud: truth.map(t => `${t.time}. ${t.text}`), parts: [
     told('ol', { class: 'timeline' }, truth.map(t => h('li', {}, h('b', {}, t.time), h('span', {}, t.text)))),
     missed.length > 0 && told('div', { class: 'missed' }, h('h3', {}, 'What you never found'), h('ul', {}, missed.map(c => h('li', {}, h('b', {}, c.title), ` (${game.roomInfo(c.room).name.toLowerCase()}). ${c.shortNote}`)))),
     told('p', { class: 'fine' }, CREDIT),

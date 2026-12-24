@@ -59,25 +59,32 @@ export const letters = [
 ];
 
 // ---------------------------------------------------------------------------------------------
+// `first` is said on the first visit, then `later` and `again` take turns.
 export const rooms = [
   { id: 'hall', name: 'Entrance hall',
     first: 'The floor points in eight directions. The tide has closed all of them.',
-    later: 'Glass still ticks underfoot by the clock.' },
+    later: 'Glass still ticks underfoot by the clock.',
+    again: ['The hall again. Your footsteps get here before you do.', 'Back under the great stairs. The house waits to see which way you will go.'] },
   { id: 'music', name: 'Music room',
     first: 'The nocturne is here, going round. It is a warm room, and nobody in it looks warm.',
-    later: 'Candles, lilies, and an empty piano stool.' },
+    later: 'Candles, lilies, and an empty piano stool.',
+    again: ['The music room. The chairs still face a man who is not coming.', 'Wax has run down the candlesticks, and nobody has trimmed a wick.'] },
   { id: 'study', name: 'Study',
     first: 'The fire is lit, the lamp is lit, and the host is on the floor.',
-    later: 'Edmund keeps the room as he left it.' },
+    later: 'Edmund keeps the room as he left it.',
+    again: ['The study. The fire has burned a little lower since you were here.', 'Rain on the glass, and one man who keeps perfectly still.'] },
   { id: 'garden', name: 'Winter garden',
     first: 'Broken panes, wet tiles, orchids under glass. The storm has been let in, and it has not been alone.',
-    later: 'Water falls from the statue’s jug as if nothing had happened.' },
+    later: 'Water falls from the statue’s jug as if nothing had happened.',
+    again: ['The winter garden. Green shadows, and the sea somewhere below them.', 'Every leaf in here is listening to the rain.'] },
   { id: 'gallery', name: 'Gallery',
     first: 'Up here the dead Vales hang in good frames. The camera has its back to them.',
-    later: 'The portraits look past you, towards the stairs.' },
+    later: 'The portraits look past you, towards the stairs.',
+    again: ['The gallery. A wall of painted Vales, and not one of them will be called as a witness.', 'Up the stairs again, and into the company of the dead.'] },
   { id: 'cloakroom', name: 'Cloakroom',
     first: 'Rows of coats, all standing very still.',
-    later: 'Wet wool, lilies, and somebody else’s scent.' },
+    later: 'Wet wool, lilies, and somebody else’s scent.',
+    again: ['The cloakroom. Empty sleeves, all of them pointing at the floor.', 'Rain is still running out of the coats.'] },
 ];
 
 // ---------------------------------------------------------------------------------------------

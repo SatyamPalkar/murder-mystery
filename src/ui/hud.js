@@ -4,6 +4,7 @@ import { face } from './portrait.js';
 import { game } from '../case.js';
 import { NUMBERS, TEXT } from '../data/rules.js';
 import { online } from '../net/online.js';
+import { voice } from '../voice.js';
 
 const CAPTION_MS = 6500;
 
@@ -40,22 +41,26 @@ export function createHud(actions) {
     }));
   }
 
-  function say(text) {
+  /** `aloud`: the same words as they were recorded, or nothing to stay quiet. A line with no recording interrupts nobody. */
+  function say(text, aloud = [text]) {
+    const heard = voice.on && aloud.length > 0 && voice.has(aloud), ms = Math.max(CAPTION_MS, heard ? voice.seconds(aloud) * 1000 + 1200 : 0);
+    if (heard) voice.say(aloud, { pause: 250 });
     clearTimeout(captionTimer);
     caption.textContent = text;
     caption.hidden = false;
     caption.classList.remove('fresh');
+    caption.style.animationDuration = `${ms}ms`;
     void caption.offsetWidth; // restarts the fade
     caption.classList.add('fresh');
     captionTimer = setTimeout(() => {
       caption.hidden = true;
-      if (waiting) { say(waiting); waiting = null; }
-    }, CAPTION_MS);
+      if (waiting) { say(...waiting); waiting = null; }
+    }, ms);
     announce(text);
   }
 
   /** Says a line now, or as soon as the one on screen has been read. */
-  function sayNext(text) { if (caption.hidden) say(text); else waiting = text; }
+  function sayNext(text, aloud) { if (caption.hidden) say(text, aloud); else waiting = [text, aloud]; }
 
   setInterval(() => hint.classList.toggle('glow', !el.hidden && Date.now() - lastFind > NUMBERS.hintOfferMs), 5000);
 
@@ -82,7 +87,7 @@ export function createHud(actions) {
     settled() {
       if (gateWasOpen || !game.hasEnoughToCharge) return;
       gateWasOpen = true;
-      sayNext(`Far off, the sea turns over on the sand. ${TEXT.chargeReady}`);
+      sayNext(`${TEXT.tide} ${TEXT.chargeReady}`, [TEXT.tide, TEXT.chargeReady]);
     },
   };
 }

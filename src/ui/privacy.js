@@ -2,6 +2,7 @@
 // back behind it if the player switches tab or locks the phone.
 import { h, button, icon } from './dom.js';
 import { ask, HIDDEN } from './panels.js';
+import { listenButton } from './listen.js';
 import { face } from './portrait.js';
 import { game } from '../case.js';
 import { audio } from '../audio.js';
@@ -41,7 +42,9 @@ export async function privately(id, show, message) {
 
 export const secretPanel = options => ask({ secret: true, dismissible: false, kind: 'sheet', ...options });
 
-const letterPaper = l => h('article', { class: 'letter' }, h('h3', {}, l.title), h('p', {}, l.text));
+/** Private words are read aloud only to somebody who has a screen of their own. */
+const readable = (lines, options) => game.ownScreen && listenButton(lines, options);
+const letterPaper = (l, listen) => h('article', { class: 'letter' }, h('h3', {}, l.title), h('p', {}, l.text), listen === true && readable(l.text, { begin: false, label: 'Read it to me' }));
 
 export function lettersScreen(id) {
   return secretPanel({
@@ -52,8 +55,8 @@ export function lettersScreen(id) {
         h('p', { class: 'eyebrow' }, game.nameOf(id)),
         h('h2', {}, letters.length > 1 ? 'Your private letters' : 'Your private letter'),
         h('p', {}, game.detective(id).stake),
-        h('div', { class: 'letter-pile' }, letters.map(letterPaper)),
-        h('div', { class: 'row' }, h('p', { class: 'fine' }, game.solo ? 'You can read them again in your private pages.' : 'You can read them again in your private pages. Tell the others as much as you like.'),
+        h('div', { class: 'letter-pile' }, letters.map(l => letterPaper(l))),
+        h('div', { class: 'row' }, readable([game.detective(id).stake, ...letters.map(l => l.text)], { pause: 500 }), h('p', { class: 'fine' }, game.solo ? 'You can read them again in your private pages.' : 'You can read them again in your private pages. Tell the others as much as you like.'),
           button('Fold them away', () => panel.close(), { class: 'button primary', 'data-focus': true })),
       ];
     },
@@ -69,7 +72,7 @@ export async function openEnvelope(id) {
   const value = await secretPanel({
     label: 'An envelope', kind: 'card', className: 'private envelope-card',
     build: panel => [
-      h('p', { class: 'eyebrow' }, game.nameOf(id)), icon('seal'), h('h2', {}, TEXT.envelope), envelopePaper(envelope),
+      h('p', { class: 'eyebrow' }, game.nameOf(id)), icon('seal'), h('h2', {}, TEXT.envelope), envelopePaper(envelope), readable(envelope.text, { pause: 500 }),
       button('Close', () => panel.close(), { class: 'button primary', 'data-focus': true }),
     ],
   });
@@ -101,7 +104,7 @@ function pagesPanel(id) {
       h('p', { class: 'eyebrow' }, game.nameOf(id)),
       h('h2', {}, 'Private pages'),
       h('p', {}, game.solo ? TEXT.ruleSolo : TEXT.marksPrivate),
-      h('h3', {}, 'Letters'), h('div', { class: 'letter-pile' }, letters.map(letterPaper)),
+      h('h3', {}, 'Letters'), h('div', { class: 'letter-pile' }, letters.map(l => letterPaper(l, true))),
       choices.length > 0 && [h('h3', {}, 'Your dealings'), h('ul', { class: 'dealings' }, choices.map(c => h('li', {}, h('span', {}, c.title), h('b', {}, `You: ${c.label}`))))],
       envelopes.length > 0 && [h('h3', {}, 'From the collector'), h('div', { class: 'letter-pile' }, envelopes.map(envelopePaper))],
       h('h3', {}, 'Your notes'),

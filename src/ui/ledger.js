@@ -6,6 +6,7 @@ import { privately, passTo, openEnvelope, returnLantern, secretPanel } from './p
 import { holdButton, arrowsBetween } from './hold.js';
 import { game } from '../case.js';
 import { audio } from '../audio.js';
+import { voice } from '../voice.js';
 import { world } from '../world/index.js';
 import { TEXT, fill } from '../data/rules.js';
 
@@ -27,7 +28,8 @@ export async function voteScreens(round) {
 async function interrupt() {
   audio.play('thunder');
   world.stage('interrupt');
-  const panel = openPanel({ label: 'The Black Ledger', kind: 'scene', className: 'interrupt', dismissible: false, build: () => [icon('seal'), h('p', { role: 'status', tabindex: '-1', 'data-focus': true }, TEXT.interrupt)] });
+  voice.say(TEXT.interrupt, { pause: 400 });
+  const panel = openPanel({ label: 'The Black Ledger', kind: 'scene', className: 'interrupt', dismissible: false, keepsVoice: true, build: () => [icon('seal'), h('p', { role: 'status', tabindex: '-1', 'data-focus': true }, TEXT.interrupt)] });
   await wait(game.settings.reducedMotion ? 1400 : 2200);
   panel.close();
 }
@@ -35,6 +37,7 @@ async function interrupt() {
 function ballot(round, id) {
   const { title, intro, stands, choices } = game.ballot(round, id);
   audio.play('heartbeat');
+  if (game.ownScreen) voice.say(intro, { queue: true });
   return secretPanel({
     label: title, className: 'ballot ledger-look',
     build: panel => {
@@ -57,10 +60,14 @@ function ballot(round, id) {
 const stillWriting = () => game.unsealed.length > 0 && game.online && h('p', { class: 'fine' }, `${names(game.unsealed)} ${game.unsealed.length > 1 ? 'are' : 'is'} still choosing. You need not wait.`);
 const names = ids => ids.map(id => game.nameOf(id)).join(', ').replace(/, ([^,]*)$/, ' and $1');
 
-const closing = () => ask({
-  label: 'The Black Ledger', className: 'ledger-look closing', dismissible: false,
-  build: panel => [icon('seal'), h('p', { class: 'lead' }, game.unsealed.length ? TEXT.sealed : game.ownScreen ? `${TEXT.sealed} ${TEXT.allSealed}` : TEXT.allSealed), stillWriting(), button('Continue', () => panel.close(), { class: 'button primary', 'data-focus': true })],
-});
+const closing = () => {
+  const said = game.unsealed.length ? [TEXT.sealed] : game.ownScreen ? [TEXT.sealed, TEXT.allSealed] : [TEXT.allSealed];
+  voice.say(said, { pause: 500 });
+  return ask({
+    label: 'The Black Ledger', className: 'ledger-look closing', dismissible: false,
+    build: panel => [icon('seal'), h('p', { class: 'lead' }, said.join(' ')), stillWriting(), button('Continue', () => panel.close(), { class: 'button primary', 'data-focus': true })],
+  });
+};
 
 /** The end of a turn. */
 export async function handOver(message) {

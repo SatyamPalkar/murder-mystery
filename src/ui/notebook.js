@@ -8,6 +8,7 @@ import { looseEnds } from './puzzles.js';
 import { game } from '../case.js';
 import { audio } from '../audio.js';
 import { TEXT } from '../data/rules.js';
+import { voice } from '../voice.js';
 
 let lastTab = 'evidence';
 
@@ -65,6 +66,7 @@ function evidence(panel) {
     const head = h('button', { type: 'button', class: 'entry-head', 'aria-expanded': 'false', onclick: () => {
       full.hidden = !full.hidden;
       head.setAttribute('aria-expanded', !full.hidden);
+      if (full.hidden) voice.stop(); else voice.say(clue.text);
     } }, closeup(id), h('span', { class: 'entry-words' }, h('b', {}, clue.title), h('span', { class: 'entry-place' }, game.roomInfo(clue.room).name, game.online && game.state.foundBy[id] && ` · found by ${game.nameOf(game.state.foundBy[id])}`), h('span', {}, clue.shortNote)), icon('down'));
     return h('li', { class: 'entry' }, head, full);
   });

@@ -95,7 +95,7 @@ export class Table {
   async tap(kind, id, until) {
     await this.walking();
     let blocked = '';
-    for (let tries = 0; tries < 8; tries++) {
+    for (let tries = 0; tries < 16; tries++) {
       if (tries && await until(100).then(() => true, () => false)) return; // it opened after all, only slowly
       if (kind === 'door' && await this.view.evaluate(i => __game.world.scene.roomId === i, id)) return;
       const spot = await this.view.evaluate(([k, i]) => {

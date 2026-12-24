@@ -11,6 +11,7 @@ import { audio } from '../audio.js';
 import { world } from '../world/index.js';
 import { online, cleanCode } from '../net/online.js';
 import { detectives } from '../data/story.js';
+import { voice } from '../voice.js';
 
 export const HOME = 'https://satyampalkar.github.io/murder-mystery/';
 const NAME_KEY = 'blackmere-name';
@@ -129,8 +130,10 @@ async function tableScreen() {
       const leave = button('Leave', () => { online.leave(); panel.close(false); });
 
       function choose(id) {
+        const sitting = online.me?.seat !== id;
         audio.play('click');
-        online.sit(online.me?.seat === id ? null : id);
+        if (sitting) voice.say(detectives.find(d => d.id === id).background, { pause: 150 });
+        online.sit(sitting ? id : null);
       }
       draw = () => {
         const { people, me, host, started } = online, late = started && !me;

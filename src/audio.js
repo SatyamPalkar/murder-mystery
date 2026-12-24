@@ -12,8 +12,9 @@ const ROOMS = {
 };
 const PIANO = { C: 60, D: 62, E: 64, F: 65, G: 67, A: 69, B: 71 };
 
-let ctx = null, master, sfx, music, beds, echo, noise, brown, bed = {}, record = null, recordOn = true, recordBuffer = null, coughAt = 0, room = 'hall', nextTick = 0;
-let volumes = { sound: .8, music: .6 }, ducked = 0; // how much of the record is left while something else matters, or 0
+let ctx = null, master, sfx, music, beds, voices, echo, noise, brown, bed = {}, record = null, recordOn = true, recordBuffer = null, coughAt = 0, room = 'hall', nextTick = 0;
+let volumes = { sound: .8, music: .6, voice: .9 }, ducked = 0; // how much of the record is left while something else matters, or 0
+let hushed = false; // somebody is speaking aloud
 
 const now = () => ctx.currentTime;
 const gain = (v, to) => { const g = ctx.createGain(); g.gain.value = v; if (to) g.connect(to); return g; };
@@ -78,7 +79,7 @@ for (const [k, m] of Object.entries(PIANO)) sounds[`piano_${k}`] = () => pianoNo
 
 function build() {
   const out = ctx.createDynamicsCompressor(); out.threshold.value = -14; out.ratio.value = 4; out.connect(ctx.destination);
-  master = gain(0, out); sfx = gain(1, master); beds = gain(1, master); music = gain(0, master);
+  master = gain(0, out); sfx = gain(1, master); beds = gain(1, master); music = gain(0, master); voices = gain(0, master);
   const seconds = 4, rate = ctx.sampleRate;
   noise = ctx.createBuffer(1, rate * seconds, rate); brown = ctx.createBuffer(1, rate * seconds, rate);
   const n = noise.getChannelData(0), b = brown.getChannelData(0); let y = 0;
@@ -86,7 +87,7 @@ function build() {
   for (let i = 0, f = rate * .1; i < f; i++) { const k = i / f; b[i] = b[i] * k + b[b.length - Math.floor(f) + i] * (1 - k); } // no click where the brown noise loops
   const hall = ctx.createBuffer(2, rate * 1.9, rate);
   for (let c = 0; c < 2; c++) { const d = hall.getChannelData(c); let lp = 0; for (let i = 0; i < d.length; i++) { const t = i / rate; lp += (Math.random() * 2 - 1 - lp) * (.5 - t * .2); d[i] = lp * Math.exp(-t * 3.6); } }
-  const verb = ctx.createConvolver(); verb.buffer = hall; echo = gain(.4, verb); verb.connect(gain(.9, master));
+  const verb = ctx.createConvolver(); verb.buffer = hall; echo = gain(.4, verb); verb.connect(gain(.9, master)); bed.voiceEcho = gain(1, echo);
 
   bed.rain = gain(0, beds); bed.rainTone = filter('lowpass', 900, .4, bed.rain); loop(noise, filter('highpass', 260, .3, bed.rainTone));
   bed.wind = gain(0, beds); const howl = filter('bandpass', 320, 5, bed.wind); loop(brown, howl); loop(brown, filter('lowpass', 190, .5, gain(.5, bed.wind)));
@@ -118,8 +119,9 @@ function applyRoom(seconds) {
 }
 function applyLevels(seconds = .4) {
   if (!ctx) return;
-  glide(master.gain, document.hidden ? 0 : 1, document.hidden ? .1 : seconds); glide(sfx.gain, volumes.sound, .1); glide(beds.gain, volumes.sound * (ducked ? .5 : 1), seconds);
-  glide(music.gain, volumes.music * ROOMS[room].music * (ducked || 1), seconds);
+  glide(master.gain, document.hidden ? 0 : 1, document.hidden ? .1 : seconds); glide(sfx.gain, volumes.sound, .1); glide(voices.gain, volumes.voice, .1);
+  glide(beds.gain, volumes.sound * (ducked || hushed ? .5 : 1), seconds);
+  glide(music.gain, volumes.music * ROOMS[room].music * Math.min(ducked || 1, hushed ? .2 : 1), seconds);
 }
 
 /** The small irregular sounds: sparks, drips on the glass, the mantel clock. */
@@ -150,7 +152,34 @@ export const audio = {
   room(id) { if (ROOMS[id]) { room = id; applyRoom(1.2); } },
   /** Hold the record down behind a voice. A number says how much of it is left. */
   duck(on) { ducked = on === true ? .45 : on || 0; applyLevels(); },
-  setVolumes({ sound = volumes.sound, music: m = volumes.music } = {}) { if (Number(sound) === volumes.sound && Number(m) === volumes.music) return; volumes = { sound: Number(sound), music: Number(m) }; applyLevels(.1); },
+  /** The same, for as long as somebody speaks aloud. */
+  hush(on) { if (hushed === on) return; hushed = on; applyLevels(on ? .5 : 1.6); },
+  get canSpeak() { return Boolean(ctx) && volumes.voice > 0; },
+  async decode(path) {
+    const file = await fetch(path); if (!file.ok) throw new Error(`${path}: ${file.status}`);
+    const bytes = await file.arrayBuffer();
+    return new Promise((resolve, reject) => { ctx.decodeAudioData(bytes, resolve, reject)?.catch?.(reject); }); // older Safari has no promise here
+  },
+  /** Plays a recorded line. The narrator is close by; a guest is in the room. Returns {over, stop, level}, or null. */
+  speak(buffer, { narrator = true } = {}) {
+    if (!this.canSpeak) return null;
+    const src = ctx.createBufferSource(), out = gain(1, voices), ear = ctx.createAnalyser(), heard = new Uint8Array(512);
+    src.buffer = buffer; ear.fftSize = 512; src.connect(ear); src.connect(out);
+    if (!narrator) out.connect(gain(.14, bed.voiceEcho));
+    this.hush(true);
+    let end; const over = new Promise(r => { end = r; });
+    src.onended = end; src.start();
+    return {
+      over,
+      stop() { glide(out.gain, 0, .12); src.stop(now() + .16); end(); },
+      level() { ear.getByteTimeDomainData(heard); let sum = 0; for (const v of heard) sum += (v - 128) ** 2; return Math.sqrt(sum / heard.length) / 128; },
+    };
+  },
+  setVolumes(to = {}) {
+    const next = Object.fromEntries(Object.keys(volumes).map(k => [k, Number(to[k] ?? volumes[k])]));
+    if (Object.keys(next).every(k => next[k] === volumes[k])) return;
+    volumes = next; applyLevels(.1);
+  },
   /** The gramophone. Once the story lifts the needle it stays lifted, until a new case begins. */
   setRecord(on) {
     recordOn = Boolean(on); if (!ctx) return;
@@ -158,6 +187,6 @@ export const audio = {
     if (recordOn) startRecord().catch(() => { record = null; });
   },
   /** For tests. */
-  get state() { return { unlocked: Boolean(ctx), running: ctx?.state, record: Boolean(record?.stop), room, ducked, volumes, seconds: recordBuffer?.duration }; },
+  get state() { return { unlocked: Boolean(ctx), running: ctx?.state, record: Boolean(record?.stop), room, ducked, hushed, volumes, seconds: recordBuffer?.duration }; },
   names: Object.keys(sounds),
 };

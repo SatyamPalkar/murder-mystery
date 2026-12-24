@@ -8,6 +8,7 @@ import { holdButton, arrowsBetween } from './hold.js';
 import { game } from '../case.js';
 import { audio } from '../audio.js';
 import { bus } from '../bus.js';
+import { voice } from '../voice.js';
 import { accusation } from '../data/story.js';
 import { SLOTS, TEXT, fill } from '../data/rules.js';
 
@@ -52,6 +53,7 @@ export function chargeScreen() {
         });
         page.replaceChildren(...(step === 'sign' ? signature() : question(step)));
         page.scrollTop = 0;
+        if (step === 'sign') voice.stop(); else voice.say(accusation[step].question, { pause: 350 });
         return page;
       }
 
@@ -135,6 +137,7 @@ async function askUnless(settled, options) {
 export async function verdictScreen() {
   audio.play('sting_reveal');
   const { who } = game.lastCharge.answers, { accused } = game.guest(who);
+  voice.say([{ speaker: who, text: accused.text }, game.verdict()], { pause: 1500 });
   await ask({
     label: 'The charge does not hold', className: 'verdict', dismissible: false,
     build: panel => [

@@ -22,13 +22,14 @@ export async function talkScreen(guestId) {
   let open = true;
   panel.closed.then(() => { open = false; });
 
-  async function speak(lines, about = '') {
+  /** `before`: what the narrator reads first. */
+  async function speak(lines, about = '', before = []) {
     menu.replaceChildren();
     menu.hidden = true;
     asked.textContent = about;
     for (const [i, line] of lines.entries()) {
       if (!open) return;
-      await stage.say(line, { hold: i === lines.length - 1 });
+      await stage.say(line, { hold: i === lines.length - 1, before: i ? [] : before });
     }
     if (open) questions();
   }
@@ -73,7 +74,7 @@ export async function talkScreen(guestId) {
     const line = game.showEvidence(clue.id, guestId);
     if (!line) return;
     audio.play('paper');
-    speak([line], clue.shown);
+    speak([line], clue.shown, clue.shown);
   }
 
   async function solve() {
@@ -81,7 +82,8 @@ export async function talkScreen(guestId) {
     if (open) questions();
   }
 
-  speak([game.greeting(guestId)]);
+  const strangers = game.questionsFor(guestId).every(q => !q.asked);
+  speak([game.greeting(guestId)], '', strangers ? guest.role : []);
   await panel.closed;
   audio.duck(false);
 }

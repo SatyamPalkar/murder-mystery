@@ -6,6 +6,7 @@ import { clueCard } from './clue.js';
 import { game } from '../case.js';
 import { audio } from '../audio.js';
 import { bus } from '../bus.js';
+import { voice } from '../voice.js';
 
 const CONTROLS = { dials, notes, choice: plates, time: clock };
 
@@ -23,6 +24,8 @@ export async function puzzleScreen(puzzle, { letters = null } = {}) {
     build: () => [h('h2', {}, puzzle.title), h('p', { class: 'puzzle-prompt' }, puzzle.prompt), CONTROLS[puzzle.kind](puzzle, attempt, { letters, result }), !result.parentNode && result],
   });
 
+  voice.say(puzzle.prompt, { pause: 400 });
+
   async function attempt(answer) {
     const outcome = game.attempt(puzzle.id, answer);
     if (!outcome) { beaten(); return false; }
@@ -32,6 +35,7 @@ export async function puzzleScreen(puzzle, { letters = null } = {}) {
     void panel.el.offsetWidth; // restarts the shake when two wrong answers follow each other
     panel.el.classList.add(outcome.ok ? 'solved' : 'wrong');
     audio.play(outcome.ok ? 'lock_open' : 'wrong');
+    voice.say(outcome.text, { pause: outcome.ok ? 700 : 350 });
     if (outcome.ok) {
       done = true;
       lookCloser(outcome.clue);
@@ -116,6 +120,7 @@ function notes({ keys, answer }, attempt) {
   const clear = () => { played.length = 0; draw(); };
 
   async function press(key, el) {
+    voice.stop(); // the notes matter more
     audio.play(`piano_${key}`);
     el.classList.add('down');
     setTimeout(() => el.classList.remove('down'), 180);
@@ -157,13 +162,14 @@ function plates({ options }, attempt, { result }) {
   let at = 0;
   const glass = h('div', { class: 'glass', 'aria-hidden': 'true' });
   const words = h('p', { class: 'plate-words', 'aria-live': 'polite' });
-  const rack = h('div', { class: 'rack', role: 'group', 'aria-label': 'Plates' }, options.map((o, i) => h('button', { type: 'button', class: 'plate', 'aria-label': o.label, onclick: () => { audio.play('click'); lift(i); } }, String(i + 1))));
+  const rack = h('div', { class: 'rack', role: 'group', 'aria-label': 'Plates' }, options.map((o, i) => h('button', { type: 'button', class: 'plate', 'aria-label': o.label, onclick: () => { audio.play('click'); lift(i, true); } }, String(i + 1))));
   rack.addEventListener('keydown', e => {
     const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
-    if (step) { lift((at + step + options.length) % options.length); rack.children[at].focus(); }
+    if (step) { lift((at + step + options.length) % options.length, true); rack.children[at].focus(); }
   });
-  function lift(i) {
+  function lift(i, aloud = false) {
     at = i;
+    if (aloud) voice.say(options[i].text);
     [...rack.children].forEach((p, j) => p.setAttribute('aria-pressed', j === i));
     glass.replaceChildren(h('span', { class: 'glass-case' }), ...PLATES[options[i].id].map(([who, expr, blur]) => h('span', { class: `sitter ${blur || ''}` }, face(who, { expr }))), h('span', { class: 'glass-number' }, String(i + 1)));
     glass.classList.toggle('black', !PLATES[options[i].id].length);

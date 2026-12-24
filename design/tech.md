@@ -91,3 +91,7 @@ Added so that friends can play on their own devices. Everybody walks at once, th
 - Whatever arrives is checked before use: a guest may only call the commands listed in `COMMANDS`, and only for their own detective.
 - A page inside claude.ai may not open such lines, so online play works on the public site, not in the Artifact.
 - To test: `node tests/browser.mjs online-two` (also `online-away`, `online-return`, `online-end`, `online-wrong`, `online-four`) plays with several browsers and a broker of its own.
+
+## Voices
+
+The narrator and the guests are recordings, found by who speaks and the exact words. After changing any spoken text, record it again: see `design/voice.md`.

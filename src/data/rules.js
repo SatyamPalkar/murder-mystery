@@ -112,6 +112,7 @@ export const TEXT = {
   chargeLocked: 'Before you can name anyone, you must find {count} more clues.',
   chargeLockedOne: 'Before you can name anyone, you must find 1 more clue.',
   chargeReady: 'You may name a killer now, or keep looking.',
+  tide: 'Far off, the sea turns over on the sand.',
   chargeButton: 'Name the killer',
   chargeHelp: 'Find 9 clues, see five rooms and question all three guests. Then you may make a charge: who, why and how, with a proof for each.',
   // Asked once, before the ferry vote. The vote starts only on `lastVoteYes`.
@@ -485,6 +486,8 @@ export function revealPages(result, names, envelopes = {}) {
       : f[ids[0]] === 'together' ? `Between you, ${owe(result.total)}. The limit was ${result.target}. You all walk free.`
       : free ? `Between you, ${owe(result.total)}. The limit was ${result.target}. Only ${name(free)} walks free.`
       : `Between you, ${owe(result.total)}. The limit was ${result.target}. The lowest debt is shared, and the collector does not break ties. Nobody walks free.`,
+    aloud: solo ? (free ? 'The collector closes the book. You walk free.' : 'The collector keeps your name.')
+      : f[ids[0]] === 'together' ? 'You all walk free.' : free ? 'Only one of you walks free.' : 'Nobody walks free.', // the end of it, with no names or numbers
   });
   // The rule that stops a low total from freeing everyone needs its own words, or the numbers look wrong.
   if (!solo && result.total <= result.target && f[ids[0]] !== 'together')

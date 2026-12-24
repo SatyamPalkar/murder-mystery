@@ -16,7 +16,7 @@ const HERE = fileURLToPath(new URL('.', import.meta.url)), ROOT = join(HERE, '..
 const PLAYWRIGHT = process.env.PLAYWRIGHT || '/home/user/tools/node_modules/playwright-core/index.mjs';
 const PEER = process.env.PEER || '/home/user/tools/node_modules/peer/dist/module.mjs'; // introduces the browsers to each other, as the public broker does for players
 const CHROME = process.env.CHROME || '/usr/bin/google-chrome';
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.json': 'application/json' };
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.json': 'application/json', '.mp3': 'audio/mpeg' };
 // The strictest rules the game has to live with: nothing but its own files.
 const POLICY = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' http://127.0.0.1:* ws://127.0.0.1:*; font-src 'none'";
 const AT_ONCE = 3;

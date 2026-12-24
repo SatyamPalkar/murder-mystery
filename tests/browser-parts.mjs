@@ -42,7 +42,7 @@ async function carryOnTo(t, goal, choice) {
     const panel = t.view.locator('.layer:not(.leaving) > .panel').and(t.view.getByLabel(label, { exact: true }));
     const ballot = t.view.locator('.layer:not(.leaving) .ballot');
     if (await ballot.count()) await t.hold(ballot.getByRole('button', { name: choice }));
-    else if (label) await panel.getByRole('button', { name: /^(I am|Go on|Close|Continue)/ }).first().click({ timeout: t.broker ? 5000 : 1000 }).catch(() => {});
+    else if (label) await panel.getByRole('button', { name: /^(I am|Go on|Close|Continue)/ }).first().click({ timeout: 5000 }).catch(() => {});
     await t.page.waitForTimeout(150);
   }
   assert.equal(await top(t), goal);
@@ -184,7 +184,7 @@ export const parts = {
   'start-phone': { group: 'Starting a case on a phone', async play(t) {
     await t.open('phone', { settings: {} });
     await t.check('The title fits a phone screen', async () => { await t.button('New case').waitFor(); assert.deepEqual(await t.layoutFaults(), []); });
-    await t.check('One player can begin alone', async () => { await t.press('New case'); await t.press(/^Wren/); assert.equal(await t.button(/^Begin/).textContent(), 'Begin alone'); });
+    await t.check('One player can begin alone', async () => { await t.press('New case'); await t.press(/^Reed/); assert.equal(await t.button(/^Begin/).textContent(), 'Begin alone'); });
     await t.check('Alone, you get all four letters and no “pass the screen” pages', async () => {
       await t.press('Begin alone'); await t.press('Skip');
       assert.equal(await t.view.locator('.letter').count(), 4);
@@ -895,6 +895,52 @@ await all(tapOn(t), tapOn(b));
     });
   } },
 
+  narrator: { group: 'The narrator and the voices', async play(t) {
+    const said = () => t.view.evaluate(() => __game.voice.said), speaking = () => t.view.waitForFunction(() => __game.voice.speaking, null, { timeout: 15000 });
+    const quiet = () => t.view.waitForFunction(() => !__game.voice.speaking, null, { timeout: 2000 }), hushed = () => t.view.evaluate(() => __game.audio.state.hushed);
+    const reads = async text => { await t.view.waitForFunction(x => __game.voice.said.some(l => l.endsWith(x)), text, { timeout: 15000 }); await speaking(); };
+    const room = id => story.rooms.find(r => r.id === id), clue = id => story.clues.find(c => c.id === id), guest = id => story.guests.find(g => g.id === id);
+    await t.check('A detective is introduced aloud when chosen, and the opening is told part by part', async () => {
+      await t.open('desktop'); await t.press('New case'); await t.press(/^Ash/); await reads(story.detectives[0].background); await t.press('Begin alone');
+      for (const beat of story.intro.slice(0, 2)) { await reads(beat.text); await t.press('Continue'); await t.press('Continue'); }
+      await reads(story.intro[2].text); assert.equal((await said()).length, 1); assert.ok(await hushed(), 'the music gives way');
+    });
+    await t.check('Your private letters, the rules and the first room are read to you', async () => {
+      await t.press('Skip'); await reads(story.detectives[0].stake); assert.equal((await said())[0], `narrator: ${story.detectives[0].stake}`);
+      await t.press('Fold them away'); await reads(TEXT.harmRule); await t.press('Begin'); await t.walking(); await reads(room('hall').first);
+    });
+    await t.check('A clue is read out in full, and can be stopped and heard again', async () => {
+      await t.examine('hall_clock'); await reads(clue('hall_clock').text); await t.press('Stop reading'); await quiet(); assert.ok(!await hushed()); await t.press('Listen again'); await speaking();
+    });
+    await t.check('Closing the card stops the reading', async () => { await closeCard(t); await quiet(); });
+    await t.check('A guest is introduced, then answers in a voice of their own, and the lips follow it', async () => {
+      const { save } = start('gallery'); await t.open('desktop', { save }); await carryOn(t); await t.talkTo('vera'); await reads(guest('vera').greeting.calm);
+      assert.deepEqual(await said(), [`narrator: ${guest('vera').role}`, `vera: ${guest('vera').greeting.calm}`]);
+      const q = guest('vera').questions.find(x => !x.requires?.length && !x.once); await t.press(q.text); await reads(q.answer[0].text);
+      await t.view.waitForFunction(() => getComputedStyle(document.querySelectorAll('.portrait-mood:last-child img')[1]).visibility === 'visible', null, { timeout: 9000, polling: 30 });
+    });
+    await t.check('Leaving the conversation ends it', async () => { while (await t.button('Leave').isHidden().catch(() => true)) { await t.press('Continue'); await t.page.waitForTimeout(150); } await t.press('Leave'); await quiet(); });
+    await t.check('Coming back to a room, the narrator has something new to say each time', async () => {
+      const heard = []; for (let i = 0; i < 3; i++) { await t.goThrough('hall'); await t.goThrough('gallery'); heard.push((await said())[0]); }
+      const { later, again } = room('gallery'); assert.deepEqual(heard.sort(), [later, ...again].map(l => `narrator: ${l}`).sort());
+    });
+    await t.check('The voices can be turned off in the settings', async () => {
+      await t.press('Menu'); await t.press('Settings'); await t.view.getByLabel(/^Narrator/).fill('0'); await t.press('Close'); await backToTheManor(t); await t.goThrough('hall'); await t.examine('hall_clock');
+      assert.ok(!await t.view.evaluate(() => __game.voice.on || __game.voice.speaking)); assert.equal(await t.view.getByRole('button', { name: /Listen|Stop reading/ }).count(), 0);
+    });
+    await t.check('On a shared screen, private letters are not read out loud', async () => {
+      await t.open('phone'); await t.press('New case'); await t.press(/^Ash/); await t.press(/^Reed/); await t.press(/^Begin with/); await t.press('Skip'); await t.press(/^I am /); await t.sees(/private letter/); await t.page.waitForTimeout(900);
+      assert.ok(!await t.view.evaluate(() => __game.voice.speaking)); assert.equal(await t.view.getByRole('button', { name: /Listen|Stop reading/ }).count(), 0);
+    });
+    await t.check('The reading button fits the clue card and the letters on a phone', async () => {
+      const { save } = start('hall'); await t.open('phone', { save }); await carryOn(t); await t.examine('hall_clock'); await t.button(/Stop reading|Listen again/).waitFor(); assert.deepEqual(await t.layoutFaults(), []); await closeCard(t);
+      await t.press('Menu'); await t.press('Private pages'); await t.button('Read it to me').waitFor(); assert.deepEqual(await t.layoutFaults(), []);
+    });
+    await t.check('If a recording cannot be fetched, the words still come and the game goes on', async () => {
+      const { save } = start('hall'); await t.open('desktop', { save }); await t.page.route('**/art/voice/**', r => r.fulfill({ status: 404 })); t.expectMissing = true; await carryOn(t); await t.examine('hall_clock'); await t.sees(clue('hall_clock').text); await t.button('Listen again').waitFor(); await closeCard(t); await t.walking();
+    });
+  } },
+
   frames: { group: 'Saves, blocked storage and other conditions', async play(t) {
     for (const [name, path] of [['The game plays inside another page', '/frame'], ['The game plays inside another page that cuts it off from its own site', '/isolated']]) await t.check(name, async () => { await t.open('desktop', { path }); await t.press('New case'); await t.press(/^Ash/); await t.press('Begin alone'); await throughOpening(t, 1); await t.examine('hall_clock'); });
     await t.check('A device set to reduce movement gets no rain, drifting or typing', async () => {
@@ -935,7 +981,7 @@ export const notTested = [
   later('Playing online between different homes', 'The browsers were separate, but on one computer and with an introduction service of their own, not over the internet.'),
   later('Playing on a real phone or tablet', 'Phone sizes and touch were imitated in Chrome on a computer.'),
   later('Safari, Firefox and Edge', 'Only Chrome was available.'),
-  later('How the sound and music actually sound', 'The tests cannot listen.'),
+  later('How the sound, the music and the voices actually sound', 'The tests cannot listen.'),
   later('Reading the game with a real screen reader', 'Labels and focus were checked, but nobody listened to it.'),
   later('Whether real players find the mystery fair and the votes tense', 'This needs people around a table.'),
 ];

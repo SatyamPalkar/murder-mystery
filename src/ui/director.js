@@ -20,6 +20,7 @@ import { mapScreen } from './map.js';
 import { menuScreen, hintScreen } from './menu.js';
 import { settingsScreen } from './settings.js';
 import { TEXT, fill } from '../data/rules.js';
+import { voice } from '../voice.js';
 import { online } from '../net/online.js';
 import { chatScreen, waitForVotes } from './online.js';
 
@@ -144,7 +145,11 @@ export function createDirector(hud) {
     world.closeUp(null);
   };
 
-  const callLastVote = () => confirm({ title: TEXT.lastVoteHead, text: game.solo ? TEXT.lastVoteSolo : TEXT.lastVote, yes: TEXT.lastVoteYes, no: TEXT.lastVoteNo });
+  const callLastVote = () => {
+    const text = game.solo ? TEXT.lastVoteSolo : TEXT.lastVote;
+    voice.say(text, { pause: 250 });
+    return confirm({ title: TEXT.lastVoteHead, text, yes: TEXT.lastVoteYes, no: TEXT.lastVoteNo });
+  };
 
   async function nameKiller() {
     if (!game.hasEnoughToCharge) return;
