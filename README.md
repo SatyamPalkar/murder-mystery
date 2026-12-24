@@ -11,10 +11,10 @@
 To play with friends, each on their own device:
 
 1. Choose “Play online with friends”, type your name and press “Start a table”.
-2. Press “Copy the invitation” and send it to up to three friends. They can also type the five-letter code.
+2. Press “Send the invitation” (or “Copy the invitation” on a computer) and send it to up to three friends. They can also type the five-letter code.
 3. Everyone chooses a detective, and whoever started the table presses “Begin”.
 
-Whoever started the table must keep the game open: their browser holds the case. If somebody loses the connection or closes the page, they can go back to the case from the title screen. The browsers talk to each other directly. [PeerJS](https://peerjs.com)'s free public service introduces them, and passes the messages on when a direct line is not possible.
+Whoever started the table has the case in their browser, so they have to come back to the game after sending the invitation. A friend who is early waits at the door and is let in as soon as they do. A phone that pauses or reloads the page while another app is in front does no harm, and somebody who closes the page can go back to the case from the title screen. The browsers talk to each other directly. [PeerJS](https://peerjs.com)'s free public service introduces them, and passes the messages on when a direct line is not possible.
 
 ## Run it yourself
 

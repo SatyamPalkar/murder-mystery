@@ -8,12 +8,14 @@ import { game } from '../case.js';
 import { bus } from '../bus.js';
 import { listen, call } from './link.js';
 
-const KEEP_KEY = 'blackmere-online-v1';
+const KEEP_KEY = 'blackmere-online-v1', TAB_KEY = 'blackmere-at-table';
 const VERSION = 1;
 const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ', CODE_LENGTH = 5;
 const PULSE_MS = 2000, GONE_MS = 11000;
 const SEND_MS = 30;
 const CHAT_KEPT = 100, CHAT_LENGTH = 240, NAME_LENGTH = 14, TABLE = 4;
+const TABLE_KEPT_MS = 12 * 60 * 60 * 1000; // a table where no case was begun is not offered again after this
+const TAB = Math.random().toString(36).slice(2); // the same browser may have the game open twice
 
 /** What a player may do to the case, and whether it is allowed for them. The first argument of `own` calls is a detective. */
 const own = (me, id) => id === me;
@@ -37,7 +39,10 @@ let token = '', since = 0; // for a guest: proof of who they are, and when the h
 let pending = [], count = 0;
 let lines = new Map();     // host: token -> {line, key, last, heard}
 let pulse = null, sending = null, retry = null, session = 0;
+let giveUp = null; // ends the wait for a host at once
+let secret = '', beatAt = 0, chair = null; // the host's proof to the broker, when the pulse last beat, and where a guest was sitting
 
+const newToken = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
 const text = (value, length) => String(value ?? '').replace(/\s+/g, ' ').trim().slice(0, length);
 const randomCode = () => Array.from(crypto.getRandomValues(new Uint32Array(CODE_LENGTH)), n => LETTERS[n % LETTERS.length]).join('');
 const person = key => people.find(p => p.key === key);
@@ -53,28 +58,53 @@ function kept() {
   try { const k = JSON.parse(localStorage.getItem(KEEP_KEY)); return k?.v === VERSION && cleanCode(k.code) === k.code ? k : null; } catch { return null; }
 }
 function keep(patch) {
+  if (role === 'host' && elsewhere()) { giveWay(); return; }
   try { localStorage.setItem(KEEP_KEY, JSON.stringify({ v: VERSION, ...kept(), ...patch })); } catch { /* it can still be played, but not come back to */ }
 }
 function forget() { try { localStorage.removeItem(KEEP_KEY); } catch { /* nothing was kept */ } }
-const keepTable = () => keep({ role: 'host', code, started, people: people.map(({ key, name, seat }) => ({ key, name, seat, token: tokenOf(key) })) });
+/** Marks this tab as being at a table, so that it goes back there by itself if the phone reloads the page. */
+function atTable(on) { try { if (on) sessionStorage.setItem(TAB_KEY, code); else sessionStorage.removeItem(TAB_KEY); } catch { /* then it has to be asked to */ } }
+/** The host's table has been opened again in another tab: this one has to let go of it, or friends would find two. */
+const elsewhere = () => { const k = kept(); return Boolean(k && k.role === 'host' && k.code === code && k.tab && k.tab !== TAB); };
+function giveWay() { atTable(false); role = null; session++; post?.close(); location.reload(); }
+const keepTable = () => keep({ role: 'host', code, started, people: people.map(({ key, name, seat }) => ({ key, name, seat, token: tokenOf(key) })), at: Date.now() });
 const tokenOf = key => [...lines].find(([, l]) => l.key === key)?.[0] || null;
 
 // ------------------------------------------------------------------------------------------------- the host
 
 function startHost(newCode) {
-  role = 'host'; code = newCode; status = 'open';
+  keep({ role: 'host', code: newCode, tab: TAB, secret }); // from here on the table belongs to this tab
+  role = 'host'; code = newCode; status = 'open'; atTable(true);
   game.keep = state => { if (started) keep({ case: state }); };
-  clearInterval(pulse);
+  clearInterval(pulse); beatAt = Date.now();
   pulse = setInterval(() => {
+    if (slept()) wake(); // it was this page that was away, not they
     for (const l of lines.values()) if (l.line) { l.line.send({ t: 'here' }); if (Date.now() - l.heard > GONE_MS) hangUp(l); }
   }, PULSE_MS);
 }
 
-/** Listens under the code. After a reload the broker may still believe the old page is there, so it is asked again. */
+/** True if the page was stopped since the last beat, as a phone does when another app is in front. */
+function slept() { const gap = Date.now() - beatAt; beatAt = Date.now(); return gap > PULSE_MS * 2.5; }
+
+/** The page is looked at again. */
+function wake() {
+  if (role === 'host') {
+    if (elsewhere()) { giveWay(); return; }
+    for (const l of lines.values()) l.heard = Date.now();
+    post?.wake();
+  } else if (role === 'guest' && post) since = Math.max(since, Date.now() - GONE_MS + PULSE_MS * 2.5); // the host is heard at once, or the line is dead
+}
+let leftAt = 0;
+document.addEventListener('visibilitychange', () => { if (document.hidden) leftAt = Date.now(); else if (Date.now() - leftAt > 3000) wake(); });
+addEventListener('pageshow', e => { if (e.persisted) wake(); });
+addEventListener('online', wake);
+addEventListener('storage', e => { if (e.key === KEEP_KEY && role === 'host' && elsewhere()) giveWay(); });
+
+/** Listens under the code. Without the old token the broker may still believe the old page is there, so it is asked again. */
 async function openPost(wanted, patience) {
   const until = Date.now() + patience;
   for (;;) {
-    try { return await listen(wanted, answer); } catch (error) {
+    try { return await listen(wanted, answer, secret); } catch (error) {
       if (error.message !== 'taken' || Date.now() > until) throw error;
       await new Promise(done => setTimeout(done, 2500));
     }
@@ -85,10 +115,11 @@ function hangUp(l) {
   l.line?.close(); l.line = null;
   const p = person(l.key);
   if (!p) return;
-  if (started) p.here = false;
-  else { people = people.filter(q => q !== p); lines.delete(tokenOf(p.key)); }
+  p.here = false; // their chair is kept: they may only be looking at another app
   sendRoom();
 }
+/** Somebody gets up from a table where no case has begun. */
+function remove(p) { people = people.filter(q => q !== p); lines.delete(tokenOf(p.key)); }
 
 /** Somebody has called. They are nobody until they say hello. */
 function answer(line) {
@@ -110,6 +141,7 @@ function welcome(line, m) {
   let l = lines.get(who);
   if (l && !person(l.key)) { lines.delete(who); l = null; }
   if (!l) {
+    if (!started && people.length >= TABLE) { const away = people.find(p => !p.here); if (away) remove(away); }
     if (started ? people.every(p => p.here) : people.length >= TABLE) return refuse(started ? 'begun' : 'full');
     const key = Math.max(0, ...people.map(p => p.key), ...[...lines.values()].map(q => q.key)) + 1;
     l = { key, last: 0 };
@@ -133,6 +165,7 @@ function greet(l, p) {
 
 const receive = {
   here() {},
+  bye(l) { const p = person(l.key); if (p && !started) { l.line.close(); l.line = null; remove(p); sendRoom(); } },
   seat(l, { seat, name }) {
     const p = person(l.key), wanted = game.detective(seat) ? seat : null;
     if (started) {
@@ -145,7 +178,7 @@ const receive = {
     }
     if (!p) return;
     if (name !== undefined) p.name = text(name, NAME_LENGTH) || p.name;
-    if (seat !== undefined && !people.some(q => q !== p && q.seat && q.seat === wanted)) p.seat = wanted;
+    if (seat !== undefined) sitDown(p, wanted);
     sendRoom();
   },
   act(l, { n, name, args }) {
@@ -164,6 +197,14 @@ const receive = {
   at(l, m) { const p = person(l.key), at = started && p?.seat && cleanPlace(m); if (at) moved(p.seat, at, l); },
   say(l, m) { const p = person(l.key); if (p) spoken(p, m.text); },
 };
+
+/** Takes a chair, unless somebody who is here has it. */
+function sitDown(p, seat) {
+  const by = seat && people.find(q => q !== p && q.seat === seat);
+  if (by?.here) return;
+  if (by) by.seat = null;
+  p.seat = seat;
+}
 
 function sendRoom() {
   if (role !== 'host') return;
@@ -214,7 +255,8 @@ function startGuest(line, resolve, reject) {
     if (m.t === 'room' && Array.isArray(m.people)) {
       people = m.people.slice(0, TABLE).map(p => ({ key: Number(p.key), name: text(p.name, NAME_LENGTH), seat: game.detective(p.seat) ? p.seat : null, here: p.here === true }));
       started = m.started === true; mine = Number(m.you); status = 'open';
-      keep({ role: 'guest', code, started, token });
+      keep({ role: 'guest', code, started, token, name: myName, at: Date.now() }); atTable(true);
+      if (!started) { if (chair && !person(mine)?.seat && !people.some(p => p.seat === chair && p.here)) { post.send({ t: 'seat', seat: chair }); } chair = null; }
       if (!settled) { settled = true; resolve(); }
       tell();
     } else if (m.t === 'case') takeCase(m);
@@ -223,7 +265,8 @@ function startGuest(line, resolve, reject) {
   };
   line.send({ t: 'hello', v: VERSION, token, name: myName });
   clearInterval(pulse);
-  pulse = setInterval(() => { post?.send({ t: 'here' }); if (post && Date.now() - since > GONE_MS) { post.close(); lost(); } }, PULSE_MS);
+  beatAt = Date.now();
+  pulse = setInterval(() => { if (slept()) since = Math.max(since, Date.now() - GONE_MS + PULSE_MS * 2.5); post?.send({ t: 'here' }); if (post && Date.now() - since > GONE_MS) { post.close(); lost(); } }, PULSE_MS);
 }
 let myName = '';
 
@@ -241,12 +284,13 @@ function takeCase({ ack, seat, state }) {
 const waiting = [];
 
 function lost() {
+  chair = person(mine)?.seat || chair;
   post = null; status = 'lost'; tell();
   const now = session;
   clearTimeout(retry);
   const again = async (delay = 1500) => {
     if (now !== session) return;
-    try { const line = await call(code); if (now !== session) { line.close(); return; } fresh = true; await new Promise((resolve, reject) => startGuest(line, resolve, reject)); }
+    try { const line = await call(code, { patient: () => now === session }); if (now !== session) { line.close(); return; } fresh = true; await new Promise((resolve, reject) => startGuest(line, resolve, reject)); }
     catch (error) {
       if (now !== session) return;
       if (['version', 'begun', 'full'].includes(error.message)) { status = 'refused'; tell(); return; }
@@ -291,14 +335,14 @@ bus.on('at', at => {
   if (!role || !game.online || !game.me) return;
   if (role === 'host') moved(game.me, at); else post?.send({ t: 'at', ...at });
 });
-addEventListener('pagehide', () => { if (role === 'guest') post?.close(); else for (const l of lines.values()) l.line?.close(); });
+addEventListener('pagehide', e => { if (e.persisted) return; if (role === 'guest') post?.close(); else for (const l of lines.values()) l.line?.close(); });
 
 function reset() {
-  session++;
+  session++; giveUp?.(); giveUp = null;
   clearInterval(pulse); clearTimeout(retry); clearTimeout(sending); sending = null;
   if (role === 'host') { for (const l of lines.values()) l.line?.close(); post?.close(); } else post?.close();
   role = null; code = ''; started = false; status = 'open'; people = []; mine = null; chat = []; places = new Map(); post = null;
-  pending = []; count = 0; lines = new Map(); fresh = true; for (const w of waiting.splice(0)) w.done();
+  pending = []; count = 0; lines = new Map(); fresh = true; chair = null; secret = ''; for (const w of waiting.splice(0)) w.done();
 }
 
 export const online = {
@@ -315,17 +359,23 @@ export const online = {
   here,
   /** The address that brings a friend to this table. */
   get link() { return `${location.origin}${location.pathname}#join-${code}`; },
-  /** A case this browser can go back to: {code, host}, or null. */
-  get waiting() { const k = kept(); return k?.started && (k.role === 'guest' || k.case) ? { code: k.code, host: k.role === 'host' } : null; },
+  /** A table this browser can go back to: {code, host, started}, or null. */
+  get waiting() {
+    const k = kept(), good = k && (k.started ? k.role === 'guest' || k.case : Date.now() - (k.at || 0) < TABLE_KEPT_MS && (k.role === 'guest' || k.people?.length));
+    return good ? { code: k.code, host: k.role === 'host', started: k.started } : null;
+  },
+  /** True if this tab was at that table when the page was reloaded. A phone may do that whenever another app is in front. */
+  get interrupted() { try { return !role && Boolean(this.waiting) && sessionStorage.getItem(TAB_KEY) === this.waiting.code; } catch { return false; } },
 
   /** Starts a table. Rejects with Error('network') if the broker cannot be reached. */
   async start(name) {
     reset(); forget();
     const now = session;
+    secret = newToken();
     for (let tries = 0; ; tries++) {
       const wanted = randomCode();
       try {
-        const listening = await listen(wanted, answer);
+        const listening = await listen(wanted, answer, secret);
         if (now !== session) { listening.close(); return; }
         post = listening; startHost(wanted); break;
       } catch (error) { if (error.message !== 'taken' || tries > 3) throw error; }
@@ -334,33 +384,39 @@ export const online = {
     sendRoom();
   },
 
-  /** Sits down at somebody's table. Rejects with Error('missing' | 'network' | 'full' | 'begun' | 'version'). */
-  async join(wanted, name) {
+  /**
+   * Sits down at somebody's table. If nobody is there, onAway() is called, as by call(), and it goes on waiting until they are, or until
+   * leave(). Rejects with Error('network' | 'full' | 'begun' | 'version' | 'stopped').
+   */
+  async join(wanted, name, { onAway } = {}) {
     const before = kept();
+    if (before?.role === 'host' && before.code === wanted && this.waiting) return this.resume(); // their own invitation
     reset();
     const now = session;
     myName = text(name, NAME_LENGTH);
-    token = before?.role === 'guest' && before.code === wanted && before.token ? before.token : Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
+    token = before?.role === 'guest' && before.code === wanted && before.token ? before.token : newToken();
     code = wanted;
     try {
-      const line = await call(wanted);
-      if (now !== session) { line.close(); return; }
+      const calling = call(wanted, { patient: () => now === session, onAway: times => { if (now === session) onAway?.(times); } });
+      calling.then(late => { if (now !== session) late.close(); }, () => {});
+      const line = await Promise.race([calling, new Promise((_, reject) => { giveUp = () => reject(new Error('stopped')); })]);
       role = 'guest';
       await new Promise((resolve, reject) => startGuest(line, resolve, reject));
     } catch (error) { if (now === session) reset(); throw error; }
   },
 
-  /** Goes back to the case this browser was in. */
-  async resume() {
+  /** Goes back to the table this browser was at. A guest waits there for the host, as in join(). */
+  async resume(options) {
     const k = kept();
     if (!k) throw new Error('missing');
-    if (k.role === 'guest') { await this.join(k.code, ''); return; }
+    if (k.role === 'guest') { await this.join(k.code, k.name || '', options); return; }
     reset();
     const now = session, host = k.people.find(p => p.key === 0);
-    game.adopt(k.case, host.seat);
-    const listening = await openPost(k.code, 60000).catch(error => { game.leaveOnline(); throw error; });
+    secret = k.secret || newToken();
+    if (k.started) game.adopt(k.case, host.seat);
+    const listening = await openPost(k.code, 60000).catch(error => { if (k.started) game.leaveOnline(); throw error; });
     if (now !== session) { listening.close(); return; }
-    post = listening; mine = 0; started = true;
+    post = listening; mine = 0; started = k.started;
     people = k.people.map(({ key, name, seat }) => ({ key, name: text(name, NAME_LENGTH), seat, here: key === 0 }));
     for (const p of k.people) if (p.token) lines.set(p.token, { key: p.key, last: 0, line: null, heard: 0 });
     startHost(k.code); sendRoom(); changed();
@@ -368,15 +424,17 @@ export const online = {
 
   /** Before the case begins: chooses a detective, or null to put them back, and a name. */
   sit(seat, name) {
-    if (role === 'guest') { post?.send({ t: 'seat', seat, name }); if (name !== undefined) myName = text(name, NAME_LENGTH); return; }
+    if (role === 'guest') { if (seat !== undefined) chair = null; post?.send({ t: 'seat', seat, name }); if (name !== undefined) myName = text(name, NAME_LENGTH); return; }
     const p = person(0);
     if (name !== undefined) p.name = text(name, NAME_LENGTH) || p.name;
-    if (seat !== undefined && !people.some(q => q !== p && q.seat && q.seat === seat)) p.seat = seat;
+    if (seat !== undefined) sitDown(p, seat);
     sendRoom();
   },
-  get ready() { return people.length > 1 && people.every(p => p.seat); },
+  /** Those who are away hold nobody up: the case begins without them. */
+  get ready() { const all = people.filter(p => p.here); return all.length > 1 && all.every(p => p.seat); },
   begin() {
     if (role !== 'host' || !this.ready || started) return;
+    for (const p of people.filter(q => !q.here)) remove(p);
     game.newCase(people.map(p => ({ id: p.seat, name: p.name })), { online: true });
     game.seat = person(0).seat;
     for (const p of people) p.name = game.nameOf(p.seat);
@@ -387,7 +445,7 @@ export const online = {
   /** The case is over: everyone stays at the table for another. */
   again() {
     if (role !== 'host' || !started) return;
-    started = false; people = people.filter(p => p.here);
+    started = false; people = people.filter(p => p.here); keepTable();
     for (const [who, l] of lines) if (!person(l.key)) { l.line?.close(); lines.delete(who); }
     sendRoom();
   },
@@ -396,6 +454,9 @@ export const online = {
 
   /** Leaves the table. The case can be gone back to unless it is over. */
   leave() {
+    if (!role) { reset(); return; } // still waiting at the door
+    if (role === 'guest') post?.send({ t: 'bye' });
+    atTable(false);
     const over = !started || game.state.phase === 'over';
     reset();
     if (game.online) game.leaveOnline();

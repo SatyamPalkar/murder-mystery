@@ -354,7 +354,7 @@
  {
   "part": "online-return",
   "group": "Playing online",
-  "name": "A wrong code is explained",
+  "name": "With a code nobody answers to, the page waits, says why, and can be stopped",
   "status": "pass",
   "detail": "",
   "screenshot": "tests/shots/online-return-07.jpg"

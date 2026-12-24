@@ -17,7 +17,6 @@ const NAME_KEY = 'blackmere-name';
 const NOTE_MS = 6500;
 
 const PROBLEMS = {
-  missing: 'Nobody is waiting under that code. Check it with whoever sent it, and that their game is still open.',
   network: `Could not connect. Check your internet connection and try again. If this keeps happening, open the game at ${HOME}`,
   library: 'Could not load what is needed for playing online. Reload the page and try again.',
   full: 'That table already has four players.',
@@ -37,21 +36,27 @@ const begun = () => online.started && game.online && game.state.phase !== 'over'
 
 /** Everything from "Play online" to the start of the case. Resolves true once there is an online case to play. */
 export async function onlineScreen() {
+  if (!online.active && invitedTo() && online.waiting?.code === invitedTo()) { useInvitation(); return resumeScreen(); } // it is already theirs
   if (!online.active && !await doorScreen()) return false;
   return tableScreen();
 }
 
-/** Goes back to an online case after a reload or a break. */
+/** Whoever started the table has another app in front of the game, or has closed it. */
+const AWAY = 'Whoever started this table is away for a moment, perhaps sending the invitation. Keep this page open, and you will be let in as soon as they come back to the game.';
+const SILENT = 'The game that started this table does not answer. If they are looking at it now, one of your networks may be blocking the connection: try with both of you on the same Wi-Fi, or both on mobile data. This page keeps trying.';
+const awayText = silent => (silent > 2 ? SILENT : AWAY);
+
+/** Goes back to a table after a reload or a break. */
 export async function resumeScreen() {
-  const { code, host } = online.waiting;
+  const { code, host, started } = online.waiting, status = h('p', { role: 'status' }, host ? 'Opening the doors again. This can take up to a minute.' : `Looking for table ${code}.`), head = `Going back to the ${started ? 'case' : 'table'}`;
   let cancelled = false;
   const panel = openPanel({
-    label: 'Going back to the case', className: 'confirm', dismissible: false,
-    build: self => [h('h2', {}, 'Going back to the case'), h('p', { role: 'status' }, host ? 'Opening the doors again. This can take up to a minute.' : `Looking for table ${code}.`), h('div', { class: 'row' }, button('Stop', () => { cancelled = true; online.leave(); self.close(); }))],
+    label: head, className: 'confirm', dismissible: false,
+    build: self => [h('h2', {}, head), status, h('div', { class: 'row' }, button('Stop', () => { cancelled = true; online.leave(); self.close(); }))],
   });
-  try { await online.resume(); } catch (error) {
+  try { await online.resume({ onAway: silent => { status.textContent = awayText(silent); } }); } catch (error) {
     panel.close();
-    if (!cancelled) await message(error.message === 'missing' ? 'Whoever started this case is not there just now. Ask them to open the game and go back to it, then try again.' : problem(error));
+    if (!cancelled) await message(problem(error));
     return false;
   }
   panel.close();
@@ -71,15 +76,16 @@ function doorScreen() {
       const start = button('Start a table', () => go(start, () => online.start(name.value)), { class: `button ${invited ? '' : 'primary'}` });
       const join = button('Join', () => {
         if (code.value.length < 5) { show('Type the five letters of the code.'); code.focus(); return; }
-        go(join, () => online.join(code.value, name.value));
+        go(join, () => online.join(code.value, name.value, { onAway: silent => { join.textContent = 'Waiting'; wait.hidden = false; show(silent > 2 ? SILENT : `${AWAY} If it takes long, check with them that the code is ${code.value}.`); } }));
       }, { class: `button ${invited ? 'primary' : ''}`, 'data-focus': Boolean(invited && recall()) });
+      const wait = button('Stop waiting', () => online.leave(), { hidden: true });
       const show = text => { says.textContent = text; says.hidden = !text; };
       async function go(pressed, act) {
         if (!name.value.trim()) { show('Type your name first, so that your friends know who you are.'); name.focus(); return; }
         audio.play('click'); remember(name.value.trim()); show('');
         const label = pressed.textContent; pressed.textContent = 'Connecting'; start.disabled = join.disabled = true;
-        try { await act(); if (panel.el.isConnected && online.active) panel.close(true); } catch (error) { show(problem(error)); }
-        pressed.textContent = label; start.disabled = join.disabled = false;
+        try { await act(); if (panel.el.isConnected && online.active) panel.close(true); } catch (error) { show(error.message === 'stopped' ? '' : problem(error)); }
+        wait.hidden = true; pressed.textContent = label; start.disabled = join.disabled = false;
       }
       return [
         roomBackdrop('cloakroom'), rain(),
@@ -88,8 +94,8 @@ function doorScreen() {
           h('label', { class: 'door-name' }, h('span', {}, 'Your name'), name),
           says,
           h('div', { class: 'door-ways' },
-            !invited && h('section', {}, h('h3', {}, 'Start a table'), h('p', {}, 'You get a code to send to your friends. Keep your game open while you all play.'), start),
-            h('section', {}, h('h3', {}, invited ? 'Your table' : 'Join a friend'), h('p', {}, invited ? 'The code is filled in already.' : 'Type the code they sent you.'), h('div', { class: 'join-row' }, code, join))),
+            !invited && h('section', {}, h('h3', {}, 'Start a table'), h('p', {}, 'You get an invitation to send to your friends. The case lives on your device, so come back to this page once it is sent.'), start),
+            h('section', {}, h('h3', {}, invited ? 'Your table' : 'Join a friend'), h('p', {}, invited ? 'The code is filled in already.' : 'Type the code they sent you.'), h('div', { class: 'join-row' }, code, join), wait)),
           h('div', { class: 'row' }, button('Back', () => { online.leave(); panel.close(false); }))),
       ];
     },
@@ -110,10 +116,12 @@ async function tableScreen() {
         return { id: d.id, pick, seat, el: h('li', { class: 'detective' }, pick) };
       });
       const head = h('h2', {}, 'Who was at dinner?'), about = h('p', {});
-      const copied = button('Copy the invitation', async () => {
+      const share = matchMedia('(pointer: coarse)').matches && navigator.share, invite = share ? 'Send the invitation' : 'Copy the invitation';
+      const copied = button(invite, async () => {
+        if (share) try { await navigator.share({ title: 'Death at Blackmere', text: `Join my table at Blackmere. The code is ${online.code}.`, url: online.link }); return; } catch (error) { if (error.name === 'AbortError') return; }
         const said = await copy(online.link);
         copied.textContent = said ? 'Copied' : 'Could not copy: send the code';
-        setTimeout(() => { copied.textContent = 'Copy the invitation'; }, 2500);
+        setTimeout(() => { copied.textContent = invite; }, 2500);
       }, { class: 'button', 'data-focus': true });
       const letters = h('b', { class: 'code' });
       const status = h('p', { class: 'fine', role: 'status' });
@@ -128,22 +136,22 @@ async function tableScreen() {
         const { people, me, host, started } = online, late = started && !me;
         letters.textContent = online.code;
         letters.setAttribute('aria-label', `Table code ${[...online.code].join(' ')}`);
-        about.textContent = late ? 'This case has begun. You can take the place of somebody who has left.' : host ? 'Send your friends the code or the invitation. Then everyone chooses a detective.' : 'Choose your detective. The case begins when everyone has one.';
+        about.textContent = late ? 'This case has begun. You can take the place of somebody who has left.' : host ? 'Send your friends the invitation, then come back to this page. Anyone who is early waits for you. Then everyone chooses a detective.' : 'Choose your detective. The case begins when everyone has one.';
         for (const c of cards) {
-          const by = people.find(p => p.seat === c.id), yours = by && by === me, free = late ? by && !by.here : !by;
-          c.el.classList.toggle('chosen', Boolean(by) && (!late || by.here));
+          const by = people.find(p => p.seat === c.id), yours = by && by === me, free = !by?.here && (!late || by);
+          c.el.classList.toggle('chosen', Boolean(by?.here));
           c.pick.disabled = !free && !yours;
           c.pick.setAttribute('aria-pressed', Boolean(yours));
-          c.seat.textContent = yours ? `You, ${by.name}` : by ? (late && !by.here ? `Take ${by.name}’s place` : `${by.name}`) : late ? 'Not at this table' : 'Tap to choose';
+          c.seat.textContent = yours ? `You, ${by.name}` : by ? (by.here ? by.name : late ? `Take ${by.name}’s place` : `${by.name} is away`) : late ? 'Not at this table' : 'Tap to choose';
         }
-        const undecided = people.filter(p => !p.seat).map(p => p.name);
-        status.textContent = online.status === 'refused' ? 'This table is no longer open to you.' : online.status === 'lost' ? 'Connection lost. Trying again.'
+        const present = people.filter(p => p.here), undecided = present.filter(p => !p.seat).map(p => p.name);
+        status.textContent = online.status === 'refused' ? 'This table is no longer open to you.' : online.status === 'lost' ? 'Whoever started the table is away for a moment. You will be back with them as soon as they return.'
           : started && me ? `Waiting for ${people.find(p => p.key === 0)?.name || 'the host'} to come back to the table.`
-          : late ? '' : people.length < 2 ? 'Waiting for a friend to join.'
+          : late ? '' : present.length < 2 ? 'Waiting for a friend to join.'
           : undecided.length ? `Still choosing: ${undecided.join(', ')}.` : host ? 'Everyone is ready.' : `Waiting for ${people.find(p => p.key === 0)?.name} to begin.`;
         begin.hidden = !host;
         begin.disabled = !online.ready;
-        begin.textContent = online.ready ? `Begin with ${people.length} players` : 'Begin';
+        begin.textContent = online.ready ? `Begin with ${present.length} players` : 'Begin';
       };
       draw();
       return [

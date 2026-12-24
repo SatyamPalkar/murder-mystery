@@ -31,6 +31,7 @@ export async function titleScreen({ newCase, table }) {
       const canContinue = game.inProgress && !game.online, waiting = !online.active && online.waiting;
       if (newCase) queueMicrotask(start);
       if (table || invitedTo()) queueMicrotask(() => together(onlineScreen));
+      else if (online.interrupted) queueMicrotask(() => together(resumeScreen)); // the phone reloaded the page behind their back
       return [
         roomBackdrop('hall'), rain(),
         h('div', { class: 'title-words' },
@@ -41,7 +42,7 @@ export async function titleScreen({ newCase, table }) {
           h('nav', { class: 'title-menu', 'aria-label': 'Main menu' },
             canContinue && button('Continue', carryOn, { class: 'button primary', 'data-focus': true }),
             button('New case', start, { class: `button ${canContinue ? '' : 'primary'}`, 'data-focus': !canContinue }),
-            waiting && button(`Go back to online case ${waiting.code}`, () => together(resumeScreen)),
+            waiting && button(`Go back to ${waiting.started ? 'online case' : 'table'} ${waiting.code}`, () => together(resumeScreen)),
             button('Play online with friends', () => together(onlineScreen)),
             button('How to play', () => helpScreen()),
             button('Settings', () => settingsScreen())),

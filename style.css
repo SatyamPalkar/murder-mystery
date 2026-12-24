@@ -23,7 +23,7 @@ button { cursor: pointer; }
 .fine { font-size: 15px; color: var(--dim); }
 #ui .eyebrow { font-size: 14px; letter-spacing: .16em; text-transform: uppercase; color: var(--gold); }
 .lead { font-size: clamp(18px, 2.4vmin + 4px, 22px); line-height: 1.5; }
-.notice { padding: 10px 14px; border-left: 3px solid var(--gold); background: rgba(216, 180, 106, .1); font-size: 16px; }
+#ui .notice { padding: 10px 14px; border-left: 3px solid var(--gold); background: rgba(216, 180, 106, .1); font-size: 16px; }
 .icon { display: inline-flex; flex: none; width: 24px; height: 24px; }
 .icon svg { width: 100%; height: 100%; }
 .row { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 12px; }
@@ -630,7 +630,7 @@ input[type='range'] { flex: 1; min-width: 0; height: 44px; accent-color: var(--g
 /* ---- playing online ---------------------------------------------------------------------------- */
 .door { max-width: none; gap: 22px; }
 #ui .door header p, #ui .table-head p { max-width: 62ch; }
-.door-name { display: grid; gap: 6px; max-width: 340px; font-size: 15px; color: var(--dim); }
+.door-name { display: grid; gap: 6px; max-width: calc(50% - 8px); font-size: 15px; color: var(--dim); }
 .door-name input, .code-input, .chat-form input { min-width: 0; width: 100%; min-height: 48px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 3px; background: rgba(6, 10, 21, .7); font-size: 18px; color: var(--ink); user-select: text; -webkit-user-select: text; }
 .door-ways { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 .door-ways section { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 18px 20px 20px; border: 1px solid var(--line); border-radius: 5px; background: rgba(12, 19, 36, .88); }
@@ -668,6 +668,7 @@ input[type='range'] { flex: 1; min-width: 0; height: 44px; accent-color: var(--g
 .waiting span { flex: 1; } .waiting b { display: block; font-weight: 400; color: var(--gold-light); } .waiting small { font-size: 15px; color: var(--dim); }
 @media (max-width: 700px) {
   .door-ways { grid-template-columns: 1fr; }
+  .door-name { max-width: none; }
   .table-code { width: 100%; grid-template-columns: 1fr auto; }
   .detectives.online .pick { padding-bottom: 8px; }
   .detectives.online .seat { padding: 2px 0 0; }

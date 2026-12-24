@@ -265,8 +265,8 @@ await all(tapOn(t), tapOn(b));
     await t.check('The friend’s screen fits a phone', async () => { assert.deepEqual(await b.layoutFaults(), []); }, { shot: false });
     await t.check('A friend who reloads the page can come straight back', async () => {
       await b.examine('hall_clock'); await closeCard(b); await t.sees('found “The murdered clock” in the entrance hall.');
-      await b.reload(); await t.sees('has left the table.');
-      await goBack(b); await b.walking(); await t.sees('is back.');
+      await b.page.goto('about:blank'); await t.sees('has left the table.');
+      await b.page.goto(b.url); await b.loaded(); await b.walking(); await t.sees('is back.');
       assert.ok(await b.game(g => g.found.has('hall_clock')));
     });
     await t.check('What a friend finds after coming back still counts', async () => {
@@ -275,14 +275,14 @@ await all(tapOn(t), tapOn(b));
     }, { on: b });
     await t.check('If the host reloads, the friend is told, and is reconnected by itself', async () => {
       await t.reload(); await b.view.locator('.trouble').waitFor({ state: 'visible' });
-      await goBack(t); await t.walking();
+      await t.walking();
       await b.view.locator('.trouble').waitFor({ state: 'hidden', timeout: 40000 });
       assert.ok(await t.game(g => g.found.has('hall_clock')));
     }, { on: b });
     await t.check('A clue found while the line was down reaches the host', async () => {
-      await t.reload(); await b.view.locator('.trouble').waitFor({ state: 'visible' });
+      await t.page.goto('about:blank'); await b.view.locator('.trouble').waitFor({ state: 'visible' });
       await b.view.evaluate(() => { __game.game.enterRoom('study'); __game.game.inspect('body'); });
-      await goBack(t); await t.view.waitForFunction(() => __game.game.found.has('body'), null, { timeout: 40000 });
+      await t.page.goto(t.url); await t.loaded(); await t.view.waitForFunction(() => __game.game.found.has('body'), null, { timeout: 40000 });
       assert.equal(await t.game(g => g.state.foundBy.body), 'reed');
     });
     await t.check('Somebody else can take the place of a player who has left', async () => {
@@ -290,13 +290,45 @@ await all(tapOn(t), tapOn(b));
       await b.sees('Take Maya’s place'); await b.press(/^Reed/); await b.walking();
       assert.ok(await b.game(g => g.found.has('hall_clock')));
     }, { on: b });
-    await t.check('A wrong code is explained', async () => {
+    await t.check('With a code nobody answers to, the page waits, says why, and can be stopped', async () => {
       await b.open('phone'); await b.press('Play online with friends'); await b.view.getByLabel('Your name').fill('Theo'); await b.view.getByLabel('Table code').fill('WRONG'); await b.press('Join');
-      await b.sees(/Nobody is waiting under that code/); assert.deepEqual(await b.layoutFaults(), []);
+      await b.sees(/away for a moment.*the code is WRONG/); assert.deepEqual(await b.layoutFaults(), []);
+      await b.press('Stop waiting'); await b.view.locator('.notice').waitFor({ state: 'hidden' }); assert.ok(await b.button('Join').isEnabled());
     }, { on: b });
     await t.check('Leaving the table brings back the case kept on this device', async () => {
       await t.key('Escape'); await t.press('Leave the table'); await t.button(/^Go back to online case TABLE/).waitFor();
       assert.equal(await t.game(g => g.online), false);
+    });
+    t.expectMissing = true;
+  } },
+
+  'online-away': { group: 'Playing online', online: true, async play(t) {
+    const b = t.friend(), c = t.friend(), code = () => t.view.evaluate(() => document.querySelector('.table-code .code').textContent), seated = (p, text) => p.view.getByText(text).first().waitFor({ timeout: 40000 });
+    let first = '';
+    await t.check('If the phone reloads the host’s page before the case begins, the table is still there under the same code', async () => {
+      await sitDown(t, [[t, 'Ash', 'Sam'], [b, 'Reed', 'Maya']], i => (i ? 'desktop' : 'phone')); first = await code();
+      await t.reload(); await seated(t, 'You, Sam'); assert.equal(await code(), first);
+    });
+    await t.check('The friend comes back to it by itself, in the same chair', async () => { await seated(t, 'Everyone is ready.'); await seated(b, 'You, Maya'); });
+    await t.check('A friend who comes while the host is away waits at the door, and is told why', async () => {
+      await t.page.goto('about:blank');
+      await c.open('phone', { path: `/#join-${first}` }); await c.view.getByLabel('Your name').fill('Noor'); await c.press('Join');
+      await seated(c, /away for a moment/); assert.deepEqual(await c.layoutFaults(), []);
+    }, { on: c });
+    await t.check('Everyone is at the table again as soon as the host comes back', async () => {
+      await t.page.goto(t.url); await t.loaded(); await seated(c, 'Who was at dinner?'); await c.press(/^Cole/); await seated(t, 'Noor'); await seated(b, 'You, Maya'); await seated(t, 'Everyone is ready.');
+    });
+    await t.check('The host’s own invitation opens their table in the new tab, and the old tab lets go of it', async () => {
+      const old = t.page; t.page = t.view = await t.context.newPage(); await t.page.goto(`${t.url}/#join-${first}`); await t.loaded(); await seated(t, 'You, Sam'); assert.equal(await code(), first);
+      await old.getByRole('button', { name: `Go back to table ${first}` }).waitFor({ timeout: 40000 }); await old.close();
+      await seated(t, 'Everyone is ready.');
+    });
+    await t.check('A friend who is away keeps their chair, but holds nobody up', async () => {
+      await c.page.goto('about:blank'); await seated(t, 'Noor is away'); await t.button('Begin with 2 players').waitFor();
+    });
+    await t.check('The case begins for those who are there', async () => { await t.press('Begin with 2 players'); await all(seated(t, '6:40 pm'), seated(b, '6:40 pm')); });
+    await t.check('A reload during the case brings the host straight back into it', async () => {
+      await t.press('Skip'); await t.press('Fold them away'); await t.press('Begin'); await t.walking(); await t.reload(); await t.walking(); assert.ok(await t.game(g => g.online));
     });
     t.expectMissing = true;
   } },
