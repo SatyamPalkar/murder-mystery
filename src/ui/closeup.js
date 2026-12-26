@@ -25,6 +25,9 @@ const VIEWS = {
   veras_wrap: { x: 1174, y: 806, w: 230, prop: ['veras_wrap', 1166, 800, 1.28] },
   unpaid_bills: { x: 145, y: 770, w: 200 },
   cough: { x: 1295, y: 120, w: 200, room: 'music' },
+  // Saved from the storm, and no clue.
+  diary: { x: 600, y: 205, w: 120, room: 'study' },
+  telegram: { x: 215, y: 780, w: 200, room: 'study' },
 };
 
 let atlas;

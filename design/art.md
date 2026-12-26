@@ -80,3 +80,10 @@ Only detectives carry a lantern, always in their left hand.
 | `wet_shoes` | `wet_shoes` | (304, 878), as in the room, instead of (250, 880). Suggested view: `{ x: 285, y: 850, w: 210 }` | wet rubber galoshes on a puddle, pollen on the lining |
 
 The first two are drawn to the painted keys and stand, so do not move or scale them. A tighter view reads better: `piano_keys: { x: 330, y: 300, w: 200 }`, `programme: { x: 1184, y: 198, w: 120 }`.
+
+## The study door and the whole clock
+
+Only the opening shows these (`src/ui/opening.js`, `src/world/opening.js`).
+
+- `art/door/frame.webp` (wall and frame, with the opening black) and `art/door/leaf.webp` (the door alone, cut out). `tools/door/door.py <folder> <samples>` renders both with Blender at 2250 by 1500. The leaf is the box (849, 234, 1401, 1392) of that picture, and its place is in `style.css` as `--door-l`, `--door-t`, `--door-w` and `--door-h`: change them together. Cracks and splinters are drawn over it in the page.
+- `art/rooms/clock-whole.webp` lies over the broken clock in the hall until the shot.

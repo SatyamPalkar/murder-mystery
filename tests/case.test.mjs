@@ -233,6 +233,7 @@ describe('Votes stay secret until the ending', () => {
     const { game, storage } = newTable(2);
     settle(game);
     for (const id of ['hall_clock', 'invitation', 'body']) game.inspect(id);
+    game.finishRules();
     assert.deepEqual(game.castVote('receipt', 'ash', 'deal'), { complete: false });
     const again = open(storage);
     assert.equal(again.castVote('receipt', 'ash', 'keep'), null);
@@ -273,6 +274,8 @@ describe('Turns are shared out fairly', () => {
     const { game } = newTable(2);
     settle(game);
     for (const id of ['hall_clock', 'invitation', 'body']) game.inspect(id);
+    assert.equal(game.next().kind, 'rules', 'the first time, the rules are explained first');
+    game.finishRules();
     assert.equal(game.next().kind, 'vote');
   });
 });
@@ -343,9 +346,12 @@ describe('Closing the page never loses the case', () => {
     const { game, storage } = newTable(n);
     const vote = (r, id) => { assertSurvivesReload(game, storage, `voting ${r}`); return id === 'ash' ? 'deal' : 'keep'; };
     assertSurvivesReload(game, storage, 'opening');
+    for (const act of story.prologue.acts.keys()) { game.openAct(act); assert.equal(open(storage).act, act); assertSurvivesReload(game, storage, `step ${act} of the opening`); }
+    game.rescue('papers'); assertSurvivesReload(game, storage, 'something saved from the storm');
     game.finishIntro();
-    for (const id of game.ids) { assertSurvivesReload(game, storage, 'letters'); game.readLetters(id); }
-    assertSurvivesReload(game, storage, 'rules');
+    game.enterRoom('study'); game.inspect('dispatch_box');
+    for (const id of game.ids) { assert.deepEqual(game.next(), { kind: 'letters', seat: id }); assertSurvivesReload(game, storage, 'letters'); game.readLetters(id); }
+    assert.equal(game.next(), null);
     for (const stopAt of [1, 2, 3, 5, 7, 9, 14, Infinity]) {
       investigate(game, { stopAt, vote });
       assertSurvivesReload(game, storage, `${stopAt} clues`);
@@ -417,6 +423,53 @@ describe('Closing the page never loses the case', () => {
     game.setSettings({ textSpeed: 'warp', sound: 9 });
     assert.equal(open(storage).settings.textSpeed, 'normal');
     assert.ok(open(storage).settings.sound <= 1);
+  });
+});
+
+describe('The opening', () => {
+  const { prologue } = story, clueThings = prologue.things.filter(t => t.clue);
+  test('What is saved from the storm goes into the case book without costing a turn, and nothing else does', () => {
+    const { game } = newTable(2), left = game.actionsLeft;
+    for (const t of prologue.things) game.rescue(t.id);
+    assert.deepEqual([...game.found].sort(), clueThings.map(t => t.clue).sort());
+    assert.equal(game.actionsLeft, left);
+    game.rescue('a goldfish'); assert.equal(game.state.saved.size, prologue.things.length);
+    game.finishIntro(); game.enterRoom('study');
+    assert.equal(game.next(), null, 'the collector lets them look round first');
+  });
+  test('Whatever the storm takes can still be found the ordinary way, and so can everything after skipping', () => {
+    const { game } = newTable(1);
+    game.finishIntro(); game.enterRoom('study');
+    for (const t of clueThings) assert.ok(game.inspect(t.clue).isNew, t.id);
+  });
+  test('The first offer waits a little longer for those who saved clues, and comes in good time all the same', () => {
+    for (const saved of [0, 1, 3]) {
+      const { game } = newTable(1);
+      for (const t of clueThings.slice(0, saved)) game.rescue(t.id);
+      game.finishIntro(); game.enterRoom('hall');
+      for (const id of ['hall_clock', 'invitation', 'body', 'torn_silk', 'gramophone']) { if (game.next()) break; game.inspect(id); }
+      assert.equal(game.next().kind, 'rules'); assert.equal(game.found.size, 3 + Math.min(saved, 2));
+    }
+  });
+  test('The whole case can be solved after playing the opening to the end', () => {
+    const { game } = newTable(2);
+    for (const t of prologue.things) game.rescue(t.id);
+    investigate(game); meetEveryone(game); assert.ok(charge(game)); assert.equal(game.ending().result.ending, 'confession');
+  });
+  test('Private letters are handed over once somebody has looked at the red box, and only then', () => {
+    const { game } = newTable(2);
+    settle(game); game.enterRoom('study'); assert.equal(game.next(), null); assert.equal(game.state.lettersRead.size, 0);
+    assert.equal(game.inspect('dispatch_box').kind, 'puzzle'); assert.deepEqual(game.next(), { kind: 'letters', seat: 'ash' });
+    game.readLetters('ash'); assert.deepEqual(game.next(), { kind: 'letters', seat: 'reed' }); game.readLetters('reed'); assert.equal(game.next(), null);
+  });
+  test('A case that was saved at its letters or its rules, before the opening was played, goes on from there', () => {
+    const { game, storage } = newTable(2), before = JSON.parse(storage.data[SAVE_KEY]);
+    for (const key of ['act', 'saved', 'given', 'dealt', 'ruled']) delete before.case[key];
+    const from = patch => open(memory({ [SAVE_KEY]: JSON.stringify({ ...before, case: { ...before.case, ...patch } }) }));
+    assert.deepEqual(from({ phase: 'letters', lettersRead: ['ash'] }).next(), { kind: 'letters', seat: 'reed' });
+    assert.equal(from({ phase: 'rules', lettersRead: ['ash', 'reed'] }).next(), null);
+    const later = from({ phase: 'play', lettersRead: ['ash', 'reed'], found: ['hall_clock', 'invitation', 'body'] }); assert.equal(later.next().kind, 'vote', 'they have read the rules before');
+    assert.equal(game.phase, 'intro');
   });
 });
 

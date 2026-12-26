@@ -8,28 +8,28 @@ import * as story from '../src/data/story.js';
 import { TEXT } from '../src/data/rules.js';
 import { SIZES } from './browser-table.mjs';
 
+const { prologue } = story, SKIP = 'Skip to the investigation';
+
 /** A save made by really playing. `then(game)` can take it further. */
 function saved(players, options = {}, then) {
   const { game, storage } = newTable(players);
   settle(game);
+  if (!options.unread) { game.finishRules(); game.state.dealt = true; for (const id of game.ids) game.readLetters(id); } // these belong to the opening's own tests
   if (options.stopAt !== 0) investigate(game, options);
   if (options.room) { game.enterRoom(options.room); settle(game, options.vote); }
   then?.(game);
   return storage.data[SAVE_KEY];
 }
 
-async function throughOpening(t, players) {
-  await t.press('Skip');
-  for (let i = 0; i < players; i++) {
-    if (players > 1) await t.press(/^I am /);
-    await t.sees(/private letter/);
-    await t.press('Fold them away');
-  }
-  if (players > 1) await t.press(TEXT.sharedButton);
-  await t.press(players > 1 ? /takes the lantern/ : 'Begin');
-  await t.walking();
-}
+/** Straight to the investigation. */
+const skipOpening = async t => { await t.press(SKIP); await t.walking(); };
 const start = (room, then) => ({ save: saved(1, { stopAt: 0, room }, then) });
+/** In the opening: walks to one of the things in the room, as a tap on it does. */
+const go = async (t, id) => { await t.walking(); await t.view.evaluate(i => __game.world.scene.goTowards({ kind: 'clue', id: i }, 0, 0), id); };
+const save = async (t, id) => { await go(t, id); await t.view.waitForFunction(i => __game.game.state.saved.has(i), id, { timeout: 25000 }); };
+const pushDoor = async t => { const door = t.view.locator('.door-push'); for (let i = 0; i < 80 && !await t.view.locator('.given').count(); i++) { await (t.size === 'desktop' ? door.click({ timeout: 1500 }) : door.tap({ timeout: 1500 })).catch(() => {}); await t.page.waitForTimeout(200); } };
+/** Hears Vera out until something can be shown to her. */
+const toEvidence = async t => { await t.view.locator('.lie').waitFor({ timeout: 40000 }); for (let i = 0; i < 40 && !await t.view.locator('.lie .evidence').first().isVisible(); i++) { await t.view.locator('.lie .stage-more').click({ timeout: 1500 }).catch(() => {}); await t.page.waitForTimeout(250); } };
 const carryOn = async t => { await t.press('Continue'); await t.walking(); };
 /** Pages opened from the menu go back to the menu. */
 const backToTheManor = async t => { await t.press('Return to the manor'); await t.walking(); };
@@ -78,8 +78,6 @@ async function sitDown(t, seats, size = () => 'desktop') {
     await p.sees(`You, ${name}`);
   }
 }
-/** The opening, each on their own screen. */
-const readOpening = p => (async () => { await p.press('Skip'); await p.sees(/private letter/); await p.press('Fold them away'); await p.press('Begin'); await p.walking(); })();
 /** Clicks a button of the top panel if there is one. Several browsers at once are slow, so a click is given its time. */
 async function clickOn(p, name) { const b = p.top.getByRole('button', { name }).first(); if (await b.count()) await b.click({ timeout: 6000 }).catch(() => {}); }
 /** Closes and continues whatever comes up, until the detective has been free to walk for a moment. */
@@ -104,7 +102,7 @@ function savedOnline(players, then) {
   game.newCase(ids.map((id, i) => ({ id, name: names[i] })), { online: true });
   const each = fn => { for (const id of ids) { game.seat = id; fn(id); } };
   const settled = () => each(() => settle(game));
-  settled(); each(() => game.enterRoom('hall')); then?.(game, each, settled);
+  settled(); each(id => { game.finishRules(); game.state.dealt = true; game.readLetters(id); game.enterRoom('hall'); }); then?.(game, each, settled);
   each(id => { for (let e; (e = game.unreadEnvelope(id));) game.readEnvelope(e.round, id); });
   const people = ids.map((seat, i) => ({ key: i, name: names[i], seat, token: i ? token(i) : null }));
   const keep = k => ({ storage: { 'blackmere-online-v1': JSON.stringify({ v: 1, code, started: true, ...k }), 'blackmere-name': 'x' } });
@@ -138,21 +136,9 @@ export const parts = {
       await t.view.getByLabel('Name for the detective Cole').fill('Marlowe');
       assert.equal(await t.button(/^Begin/).textContent(), 'Begin with 2 players');
     });
-    await t.check('The opening scene plays and can be skipped', async () => { await t.press(/^Begin/); await t.sees('6:40 pm'); });
-    await t.check('Each player reads private letters behind a “pass the screen” page', async () => {
-      await t.press('Skip');
-      await t.sees(/Pass the screen to Ash/);
-      assert.equal(await t.view.getByText('What you saw at dinner').count(), 0, 'nothing private is on the page yet');
-      await t.press('I am Ash');
-      await t.sees('What you saw at dinner');
-    });
-    await t.check('The rules of the Black Ledger are for everyone, so nobody is asked to look away', async () => {
-      await t.press('Fold them away'); await t.press('I am Marlowe'); await t.sees('A chandler’s invoice');
-      await t.press('Fold them away'); await t.sees('Pass the screen to Ash, who holds the lantern. Everyone may look.'); await t.press(TEXT.sharedButton);
-      await t.sees(TEXT.rule.slice(0, 60), { exact: false });
-    });
+    await t.check('The case opens in the hall, and the opening can be skipped', async () => { await t.press(/^Begin/); await t.sees(prologue.hall.goal); });
     await t.check('The entrance hall appears and the detective walks with the arrow keys', async () => {
-      await t.press(/takes the lantern/); await t.walking();
+      await skipOpening(t);
       const where = () => t.view.evaluate(() => { const p = __game.world.scene.player; return [p.x, p.y]; });
       const before = await where();
       await t.page.keyboard.down('ArrowRight'); await t.page.waitForTimeout(700); await t.page.keyboard.up('ArrowRight');
@@ -185,18 +171,14 @@ export const parts = {
     await t.open('phone', { settings: {} });
     await t.check('The title fits a phone screen', async () => { await t.button('New case').waitFor(); assert.deepEqual(await t.layoutFaults(), []); });
     await t.check('One player can begin alone', async () => { await t.press('New case'); await t.press(/^Reed/); assert.equal(await t.button(/^Begin/).textContent(), 'Begin alone'); });
-    await t.check('Alone, you get all four letters and no “pass the screen” pages', async () => {
-      await t.press('Begin alone'); await t.press('Skip');
-      assert.equal(await t.view.locator('.letter').count(), 4);
-    });
     await t.check('The hall fits a phone, with every button big enough to press', async () => {
-      await t.press('Fold them away'); await t.press('Begin'); await t.walking();
+      await t.press('Begin alone'); await skipOpening(t);
       assert.deepEqual(await t.layoutFaults(), []);
     });
     await t.check('Tapping a doorway walks to the study', async () => { await t.goThrough('study'); assert.equal(await t.game(g => g.room), 'study'); });
     await t.check('Tapping the dust sheet shows what lies beneath it', async () => { await t.examine('body'); await t.sees('Edmund Vale'); });
     await t.check('Only then can the scrap in his hand be taken', async () => { await closeCard(t); await t.examine('torn_silk'); await t.sees('Torn silk'); });
-    await t.check('The third clue brings the first vote', async () => { await closeCard(t); await t.examine('open_window'); await closeCard(t); await t.sees('The missing receipt'); });
+    await t.check('The third clue brings the rules of the Black Ledger, and then the first vote', async () => { await closeCard(t); await t.examine('open_window'); await closeCard(t); await t.sees(TEXT.ruleSolo); assert.deepEqual(await t.layoutFaults(), []); await t.press('See the offer'); await t.sees('The missing receipt'); });
     await t.check('Letting go early does not seal a vote', async () => {
       await t.hold(t.view.locator('.hold').first(), 250);
       assert.equal(await t.game(g => Object.keys(g.state.votes.receipt).length), 0);
@@ -205,16 +187,84 @@ export const parts = {
     await t.check('Holding a choice seals it, and the collector sends an envelope', async () => { await t.hold(t.view.locator('.hold').first()); await t.sees('The collector has left you an envelope.', { exact: false }).catch(async () => { await t.press('Continue'); await t.sees(TEXT.envelope); }); });
   } },
 
+  opening: { group: 'The opening', async play(t) {
+    const kept = () => t.game(g => [...g.state.saved].join()), act = n => t.view.waitForFunction(i => __game.game.act === i, n, { timeout: 40000 });
+    await t.open('phone', { settings: {} });
+    await t.check('It begins in the hall, with one thing to do and the clock still whole', async () => {
+      await t.press('New case'); await t.press(/^Reed/); await t.press('Begin alone'); await t.sees(prologue.hall.goal); await t.sees('Tap where you want to walk.');
+      await t.view.waitForFunction(() => __game.world.scene.breakClock); assert.deepEqual(await t.layoutFaults(), []); assert.ok(!await t.button(/^Case book/).isVisible());
+    });
+    await t.check('Walking to the clock brings the shot, and the clock breaks', async () => { await go(t, 'clock'); await t.view.waitForFunction(() => __game.world.scene.roomId === 'hall' && !__game.world.scene.breakClock, null, { timeout: 25000 }); await t.sees(prologue.shot.goal); });
+    await t.check('The study door gives way to pushing', async () => {
+      await act(1); await t.sees(prologue.door.goal); assert.deepEqual(await t.layoutFaults(), []);
+      const force = () => t.view.evaluate(() => +document.querySelector('.door-act').style.getPropertyValue('--force') || 0); await t.view.locator('.door-push').tap(); assert.ok(await force() > 0);
+      await pushDoor(t); await t.sees(prologue.door.time);
+    });
+    await t.check('In the storm there is a minute to save things, and what is saved goes into the case book', async () => {
+      await act(2); await t.sees(prologue.storm.goal); await t.walking(); assert.deepEqual(await t.layoutFaults(), []);
+      for (const id of ['papers', 'diary']) await save(t, id);
+      assert.equal(await kept(), 'papers,diary'); assert.deepEqual(await t.game(g => [...g.found]), ['torn_envelope']);
+    });
+    await t.check('What nobody saves is lost to the storm', async () => { await t.view.waitForFunction(() => !__game.world.scene.script.things.telegram, null, { timeout: 60000 }); assert.equal(await kept(), 'papers,diary'); });
+    await t.check('Reloading in the middle comes back to the storm, with what was saved', async () => { await t.reload(); await t.press(/^Continue/); await t.sees(prologue.storm.goal); assert.equal(await kept(), 'papers,diary'); });
+    await t.check('The window can be shut early, and the solicitor’s letter turns up all the same', async () => { await t.walking(); await t.press('Shut the window'); await t.view.locator('.clue-card').waitFor({ timeout: 40000 }); await t.sees(story.clues.find(c => c.id === 'deeds_letter').text.slice(0, 20)); assert.equal(await kept(), 'papers,diary,letter'); });
+    await t.check('Vera says there was no trouble, and holding up the wrong thing costs nothing', async () => {
+      await closeCard(t); await toEvidence(t); assert.deepEqual(await t.layoutFaults(), []); await t.press('Papers on the desk'); await t.sees(/Iris’s department/); await toEvidence(t); assert.equal(await t.view.locator('.evidence.tried').count(), 1);
+    });
+    await t.check('The letter catches her in the lie', async () => { await t.press('Book by the armchair'); await t.sees(/You read other people’s books/); });
+    await t.check('There is a note from the collector in your own pocket', async () => { for (let i = 0; i < 40 && !await t.view.locator('.pocket-note').count(); i++) { await t.view.locator('.lie .stage-more').tap({ timeout: 1500 }).catch(() => {}); await t.page.waitForTimeout(300); } await t.sees('The Collector'); assert.deepEqual(await t.layoutFaults(), []); });
+    await t.check('Then the investigation begins in the study, with everybody in their places', async () => {
+      await t.press(prologue.note.begin); await t.walking(); assert.deepEqual(await t.game(g => [g.phase, g.room, g.guestRoom('vera')]), ['play', 'study', 'gallery']);
+      assert.ok(await t.button(/^Case book/).isVisible()); await t.view.waitForFunction(() => !__game.world.scene.actors.has('vera')); await t.examine('body'); await t.sees('Edmund Vale');
+    });
+  } },
+
+  'opening-table': { group: 'The opening', async play(t) {
+    const begin = async (size, settings) => { await t.open(size); await t.view.evaluate(s => __game.game.setSettings(s), settings); await t.press('New case'); await t.press(/^Ash/); await t.press(/^Wren/); await t.press(/^Begin with 2/); await t.view.waitForFunction(() => __game.world.scene?.breakClock); };
+    await begin('desktop', { textSpeed: 'instant', noHurry: true });
+    await t.check('The shot is fired even if nobody walks to the clock', async () => { await t.view.waitForFunction(() => __game.game.act === 1, null, { timeout: 60000 }); await t.sees(prologue.door.together); });
+    await t.check('The door can be broken down from the keyboard', async () => {
+      for (let i = 0; i < 90 && !await t.view.locator('.given').count(); i++) { await t.key(i % 2 ? 'Enter' : ' '); await t.page.waitForTimeout(170); }
+      await t.view.waitForFunction(() => __game.game.act === 2, null, { timeout: 45000 });
+    });
+    await t.check('With time limits switched off the storm waits', async () => { await t.walking(); assert.ok(!await t.view.locator('.hud-left').isVisible()); await t.page.waitForTimeout(3000); assert.ok(await t.button('Shut the window').isVisible()); });
+    await t.check('Everything can be saved, and that ends the storm by itself', async () => { for (const id of ['sill', 'papers', 'diary', 'letter', 'telegram']) await save(t, id); await t.sees(prologue.storm.all); });
+    await t.check('The note is for both of them', async () => {
+      await t.view.locator('.clue-card').waitFor({ timeout: 40000 }); await closeCard(t); await toEvidence(t); await t.press('Book by the armchair');
+      for (let i = 0; i < 40 && !await t.view.locator('.pocket-note').count(); i++) { await t.view.locator('.lie .stage-more').click({ timeout: 1500 }).catch(() => {}); await t.page.waitForTimeout(300); } await t.sees(/one in every coat/);
+      await t.press(prologue.note.begin); await t.walking(); assert.equal(await t.game(g => g.actionsLeft), 3);
+    });
+    await t.check('The first look at the red box sends each of them to their own letters, behind a “pass the screen” page', async () => {
+      await t.tap('clue', 'dispatch_box', ms => t.button('I am Ash').waitFor({ timeout: ms })); assert.equal(await t.view.getByText('What you saw at dinner').count(), 0, 'nothing private is on the page yet');
+      await t.press('I am Ash'); await t.sees('What you saw at dinner'); await t.press('Fold them away'); await t.press('I am Wren'); await t.sees('A chandler’s invoice'); await t.press('Fold them away'); await t.press(TEXT.sharedButton); await t.sees('Try the lid'); await t.key('Escape'); await t.walking();
+    });
+    await t.check('The rules of the Black Ledger come just before the first offer, and everybody may look', async () => {
+      await t.examine('body'); await closeCard(t); await t.examine('torn_silk'); await closeCard(t); await t.sees(TEXT.rule.slice(0, 60)); await t.press('See the offer'); await t.sees(TEXT.interrupt);
+    });
+    await t.check('With movement kept down, every step can still be played', async () => {
+      await begin('sideways', { textSpeed: 'instant', reducedMotion: true }); await go(t, 'clock'); await t.view.waitForFunction(() => __game.game.act === 1, null, { timeout: 60000 }); assert.deepEqual(await t.layoutFaults(), []);
+      await pushDoor(t); await t.view.waitForFunction(() => __game.game.act === 2, null, { timeout: 45000 }); await t.walking(); await save(t, 'papers');
+    });
+    await t.check('Skipping in the middle of the storm goes straight to the case, and keeps what was saved', async () => { await skipOpening(t); assert.deepEqual(await t.game(g => [g.phase, g.room, [...g.found].join()]), ['play', 'hall', 'torn_envelope']); assert.ok(!await t.view.evaluate(() => __game.world.scene.script)); });
+  } },
+
+  'online-opening': { group: 'Playing online', online: true, async play(t) {
+    const b = t.friend(), act = (p, n) => p.view.waitForFunction(i => __game.game.act >= i, n, { timeout: 60000 });
+    await t.check('Two friends begin the opening together', async () => { await sitDown(t, [[t, 'Ash', 'Sam'], [b, 'Reed', 'Maya']]); await t.press(/^Begin with 2/); await all(...[t, b].map(p => p.view.waitForFunction(() => __game.world.scene?.breakClock, null, { timeout: 45000 }))); });
+    await t.check('When one of them reaches the clock, both hear the shot', async () => { await go(t, 'clock'); await act(t, 1); await act(b, 1); });
+    await t.check('A push from one helps the other', async () => { await all(t.sees(prologue.door.together), b.sees(prologue.door.together)); await t.view.locator('.door-push').click(); await b.view.waitForFunction(() => +document.querySelector('.door-act').style.getPropertyValue('--force') > 0); await all(pushDoor(t), pushDoor(b)); await all(act(t, 2), act(b, 2)); }, { on: b });
+    await t.check('What one of them saves is saved for both', async () => { await all(t.walking(), b.walking()); await save(t, 'papers'); await b.view.waitForFunction(() => __game.game.state.saved.has('papers') && !__game.world.scene.script.things.papers); await save(b, 'diary'); await t.view.waitForFunction(() => __game.game.state.saved.has('diary')); }, { on: b });
+    await t.check('One may skip ahead while the other plays on', async () => { await skipOpening(b); assert.equal(await t.game(g => g.phase), 'intro'); assert.equal(await b.game(g => g.phase), 'play'); assert.deepEqual(await b.game(g => [...g.found]), ['torn_envelope']); });
+    await t.check('Each of them holds different private letters once the box is found', async () => {
+      await skipOpening(t); await b.goThrough('study'); await b.tap('clue', 'dispatch_box', ms => b.view.locator('.letters').waitFor({ timeout: ms })); await t.view.locator('.letters').waitFor({ timeout: 20000 });
+      const read = p => p.view.locator('.letter').first().textContent(); assert.notEqual(await read(t), await read(b)); await t.press('Fold them away'); await t.walking(); await b.press('Fold them away'); await b.sees('Try the lid');
+    });
+  } },
+
   'online-two': { group: 'Playing online', online: true, async play(t) {
     const b = t.friend();
     await t.check('A friend joins by the code, and each chooses a detective', async () => { await sitDown(t, [[t, 'Ash', 'Sam'], [b, 'Reed', 'Maya']]); await t.sees('Everyone is ready.'); });
-    await t.check('The case begins on both screens, with different private letters', async () => {
-      await t.press(/^Begin with 2/);
-      await all(t.press('Skip'), b.press('Skip')); await all(t.sees(/private letter/), b.sees(/private letter/));
-      const read = p => p.view.locator('.letter').first().textContent();
-      assert.notEqual(await read(t), await read(b));
-      await all(...[t, b].map(async p => { await p.press('Fold them away'); await p.press('Begin'); await p.walking(); }));
-    });
+    await t.check('The case begins on both screens', async () => { await t.press(/^Begin with 2/); await all(skipOpening(t), skipOpening(b)); });
     await t.check('Each sees the other in the room, by name', async () => {
       for (const [p, id, name] of [[t, 'reed', 'Maya'], [b, 'ash', 'Sam']]) await p.view.waitForFunction(([i, n]) => __game.world.scene.actors.get(i)?.tag?.text === n && __game.world.scene.actors.get(i).alpha === 1, [id, name]);
     });
@@ -242,7 +292,7 @@ export const parts = {
     await b.key('Escape');
     await t.check('The first vote opens on both screens at once, in private', async () => {
       await t.examine('body'); await closeCard(t); await t.examine('torn_silk'); await closeCard(t);
-      await all(t.sees('The missing receipt'), b.sees('The missing receipt'));
+      await all(t.press('See the offer'), b.press('See the offer')); await all(t.sees('The missing receipt'), b.sees('The missing receipt'));
     }, { on: b });
     await t.check('One can seal a vote and walk on while the other still chooses', async () => {
       await t.hold(t.view.locator('.ballot .hold').first()); await t.sees('Maya is still choosing. You need not wait.');
@@ -326,9 +376,9 @@ await all(tapOn(t), tapOn(b));
     await t.check('A friend who is away keeps their chair, but holds nobody up', async () => {
       await c.page.goto('about:blank'); await seated(t, 'Noor is away'); await t.button('Begin with 2 players').waitFor();
     });
-    await t.check('The case begins for those who are there', async () => { await t.press('Begin with 2 players'); await all(seated(t, '6:40 pm'), seated(b, '6:40 pm')); });
+    await t.check('The case begins for those who are there', async () => { await t.press('Begin with 2 players'); await all(seated(t, prologue.hall.goal), seated(b, prologue.hall.goal)); });
     await t.check('A reload during the case brings the host straight back into it', async () => {
-      await t.press('Skip'); await t.press('Fold them away'); await t.press('Begin'); await t.walking(); await t.reload(); await t.walking(); assert.ok(await t.game(g => g.online));
+      await skipOpening(t); await t.reload(); await t.walking(); assert.ok(await t.game(g => g.online));
     });
     t.expectMissing = true;
   } },
@@ -367,7 +417,7 @@ await all(tapOn(t), tapOn(b));
     }, { on: b });
     await t.check('Both can go back to the same table for another case', async () => {
       for (const p of [t, b]) { for (let i = 0; i < 12 && !await p.button('Back to the table').isVisible().catch(() => false); i++) { await p.press('Continue'); await p.page.waitForTimeout(250); } await p.press('Back to the table'); await p.sees('Who was at dinner?'); }
-      await t.press('Begin with 2 players'); await all(t.sees('6:40 pm'), b.sees('6:40 pm'));
+      await t.press('Begin with 2 players'); await all(t.sees(prologue.hall.goal), b.sees(prologue.hall.goal));
     }, { on: b });
   } },
 
@@ -410,8 +460,8 @@ await all(tapOn(t), tapOn(b));
       await e.view.getByLabel('Table code').fill(await t.view.evaluate(() => JSON.parse(localStorage['blackmere-online-v1']).code)); await e.press('Join');
       await e.sees(/already begun|already has four/); await e.context.close(); e.context = null;
     }, { shot: false });
-    await t.check('All four read their letters and walk into the hall', async () => {
-      for (const p of table) await readOpening(p);
+    await t.check('All four walk into the hall', async () => {
+      for (const p of table) await skipOpening(p);
       await t.view.waitForFunction(() => __game.world.scene.friends.size === 3, null, { timeout: 25000 });
     });
     await t.check('Every screen is readable, with nothing too small to press', async () => { for (const p of table) assert.deepEqual(await p.layoutFaults(), [], p.size); }, { on: friends[0] });
@@ -760,9 +810,9 @@ await all(tapOn(t), tapOn(b));
 
   safety: { group: 'Saves, blocked storage and other conditions', async play(t) {
     await t.check('A damaged save is explained instead of breaking the game', async () => { await t.open('desktop', { storage: { [SAVE_KEY]: '{"v":1,"case":{"ids":7' } }); await t.sees(/could not be read/); assert.equal(await t.button('Continue').count(), 0); });
-    await t.check('A new case can be started after a damaged save', async () => { await t.press('New case'); await t.press(/^Reed/); await t.press('Begin alone'); await throughOpening(t, 1); });
+    await t.check('A new case can be started after a damaged save', async () => { await t.press('New case'); await t.press(/^Reed/); await t.press('Begin alone'); await skipOpening(t); });
     await t.check('A case from the original game is left exactly as it was', async () => {
-      await t.open('desktop', { storage: { 'blackmere32-v1': 'my old case' } }); await t.press('New case'); await t.press(/^Reed/); await t.press('Begin alone'); await throughOpening(t, 1);
+      await t.open('desktop', { storage: { 'blackmere32-v1': 'my old case' } }); await t.press('New case'); await t.press(/^Reed/); await t.press('Begin alone'); await skipOpening(t);
       assert.equal(await t.view.evaluate(() => localStorage.getItem('blackmere32-v1')), 'my old case');
     }, { shot: false });
     await t.check('A case saved by the earlier version opens where it was, and says what is still needed', async () => {
@@ -772,7 +822,7 @@ await all(tapOn(t), tapOn(b));
     });
     await t.open('desktop', { save: saved(1, { stopAt: 3 }) });
     await t.check('Starting again over a case in progress asks first', async () => { await t.press('New case'); await t.sees('Start again? The case in progress will be lost.'); await t.press('Keep my case'); await t.button('Continue').waitFor(); });
-    await t.check('If the browser refuses to save, the game says so and still plays', async () => { await t.open('desktop', { blockStorage: true }); await t.sees(/keep the page open/); await t.press('New case'); await t.press(/^Ash/); await t.press('Begin alone'); await throughOpening(t, 1); });
+    await t.check('If the browser refuses to save, the game says so and still plays', async () => { await t.open('desktop', { blockStorage: true }); await t.sees(/keep the page open/); await t.press('New case'); await t.press(/^Ash/); await t.press('Begin alone'); await skipOpening(t); });
   } },
 
   moving: { group: 'How people move', async play(t) {
@@ -900,14 +950,15 @@ await all(tapOn(t), tapOn(b));
     const quiet = () => t.view.waitForFunction(() => !__game.voice.speaking, null, { timeout: 2000 }), hushed = () => t.view.evaluate(() => __game.audio.state.hushed);
     const reads = async text => { await t.view.waitForFunction(x => __game.voice.said.some(l => l.endsWith(x)), text, { timeout: 15000 }); await speaking(); };
     const room = id => story.rooms.find(r => r.id === id), clue = id => story.clues.find(c => c.id === id), guest = id => story.guests.find(g => g.id === id);
-    await t.check('A detective is introduced aloud when chosen, and the opening is told part by part', async () => {
+    await t.check('A detective is introduced aloud when chosen, and the narrator speaks over the opening', async () => {
       await t.open('desktop'); await t.press('New case'); await t.press(/^Ash/); await reads(story.detectives[0].background); await t.press('Begin alone');
-      for (const beat of story.intro.slice(0, 2)) { await reads(beat.text); await t.press('Continue'); } // one press a part
-      await reads(story.intro[2].text); assert.equal((await said()).length, 1); assert.ok(await hushed(), 'the music gives way');
+      await reads(prologue.hall.tell); assert.equal((await said()).length, 1); assert.ok(await hushed(), 'the music gives way');
     });
-    await t.check('Your private letters, the rules and the first room are read to you', async () => {
-      await t.press('Skip'); await reads(story.detectives[0].stake); assert.equal((await said())[0], `narrator: ${story.detectives[0].stake}`);
-      await t.press('Fold them away'); await reads(TEXT.harmRule); await t.press('Begin'); await t.walking(); await reads(room('hall').first);
+    await t.check('The first room is described to you', async () => { await skipOpening(t); await reads(room('hall').first); });
+    await t.check('Your private letters are read to you when the red box is found', async () => {
+      const { save } = { save: saved(1, { stopAt: 0, room: 'study', unread: true }) }; await t.open('desktop', { save }); await carryOn(t); await t.tap('clue', 'dispatch_box', ms => t.view.locator('.letters').waitFor({ timeout: ms }));
+      await reads(story.detectives[0].stake); assert.equal((await said())[0], `narrator: ${TEXT.lettersFound}`); assert.equal(await t.view.locator('.letter').count(), 4);
+      await t.press('Fold them away'); await t.sees('Try the lid'); await t.key('Escape'); await t.goThrough('hall');
     });
     await t.check('A clue is read out in full, and can be stopped and heard again', async () => {
       await t.examine('hall_clock'); await reads(clue('hall_clock').text); await t.press('Stop reading'); await quiet(); assert.ok(!await hushed()); await t.press('Listen again'); await speaking();
@@ -929,7 +980,7 @@ await all(tapOn(t), tapOn(b));
       assert.ok(!await t.view.evaluate(() => __game.voice.on || __game.voice.speaking)); assert.equal(await t.view.getByRole('button', { name: /Listen|Stop reading/ }).count(), 0);
     });
     await t.check('On a shared screen, private letters are not read out loud', async () => {
-      await t.open('phone'); await t.press('New case'); await t.press(/^Ash/); await t.press(/^Reed/); await t.press(/^Begin with/); await t.press('Skip'); await t.press(/^I am /); await t.sees(/private letter/); await t.page.waitForTimeout(900);
+      await t.open('phone', { save: saved(2, { stopAt: 0, room: 'study', unread: true }) }); await carryOn(t); await t.tap('clue', 'dispatch_box', ms => t.button(/^I am /).waitFor({ timeout: ms })); await t.press(/^I am /); await t.sees(/private letter/); await t.page.waitForTimeout(900);
       assert.ok(!await t.view.evaluate(() => __game.voice.speaking)); assert.equal(await t.view.getByRole('button', { name: /Listen|Stop reading/ }).count(), 0);
     });
     await t.check('The reading button fits the clue card and the letters on a phone', async () => {
@@ -943,15 +994,6 @@ await all(tapOn(t), tapOn(b));
 
   bugs: { group: 'The bugs reported in December', async play(t) {
     const silent = { sound: .8, music: .6, voice: 0, textSpeed: 'instant' }, inBook = () => t.view.locator('.said').textContent();
-    await t.check('The opening goes on by itself when the narrator has finished a part', async () => {
-      await t.open('desktop', { settings: {} }); await t.press('New case'); await t.press(/^Ash/); await t.press('Begin alone'); await t.sees('6:40 pm');
-      await t.view.getByText('8:00 pm').waitFor({ timeout: 25000 });
-    });
-    await t.check('The dinner has guests at it', async () => { await t.view.waitForFunction(() => [...document.querySelectorAll('.opening-faces .face')].filter(f => f.naturalWidth && f.checkVisibility()).length === 3); });
-    await t.check('The hall clock is whole until the shot is fired', async () => {
-      const halls = () => t.view.evaluate(() => [...document.querySelectorAll('.opening-picture:last-child .backdrop')].map(b => b.style.backgroundImage.match(/rooms\/(.*)\.jpg/)[1]));
-      assert.ok(!(await halls()).includes('hall')); await t.press('Continue'); assert.ok(!(await halls()).includes('hall')); await t.press('Continue'); await t.page.waitForTimeout(400); assert.deepEqual(await halls(), ['hall']);
-    });
     await t.check('Guests mutter to themselves as you walk past', async () => {
       const { save } = start('gallery'); await t.open('desktop', { save }); await carryOn(t);
       for (let i = 0; i < 12 && !await t.view.evaluate(() => __game.world.scene.murmur); i++) { await t.view.evaluate(n => { const s = __game.world.scene, v = s.actors.get('vera'); s.goTowards(null, v.x + (n % 2 ? -170 : 170), v.y + 60); }, i); await t.page.waitForTimeout(1500); }
@@ -1000,7 +1042,7 @@ await all(tapOn(t), tapOn(b));
   } },
 
   frames: { group: 'Saves, blocked storage and other conditions', async play(t) {
-    for (const [name, path] of [['The game plays inside another page', '/frame'], ['The game plays inside another page that cuts it off from its own site', '/isolated']]) await t.check(name, async () => { await t.open('desktop', { path }); await t.press('New case'); await t.press(/^Ash/); await t.press('Begin alone'); await throughOpening(t, 1); await t.examine('hall_clock'); });
+    for (const [name, path] of [['The game plays inside another page', '/frame'], ['The game plays inside another page that cuts it off from its own site', '/isolated']]) await t.check(name, async () => { await t.open('desktop', { path }); await t.press('New case'); await t.press(/^Ash/); await t.press('Begin alone'); await skipOpening(t); await t.examine('hall_clock'); });
     await t.check('A device set to reduce movement gets no rain, drifting or typing', async () => {
       await t.open('desktop', { reducedMotion: 'reduce' }); assert.ok(await t.game(g => g.settings.reducedMotion));
       assert.equal(await t.view.locator('.rain:visible').count(), 0);

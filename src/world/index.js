@@ -5,6 +5,7 @@ import { game } from '../case.js';
 import { WorldScene } from './scene.js';
 import { load, onProgress } from './assets.js';
 import { stage } from './stage.js';
+import { mendClock, shot, storm } from './opening.js';
 
 const { Phaser } = window;
 const MAX_RATIO = 2, LEAST_RATIO = 1.5;
@@ -33,7 +34,7 @@ function watchSpeed() {
 
 /** Remembers where the detective stands, so that going on with a case starts there and not at the door. */
 function keepPlace() {
-  const keep = () => { const p = scene?.player; if (!p || scene.busy || scene.gathered) return; try { localStorage.setItem(PLACE_KEY, JSON.stringify({ room: scene.roomId, x: Math.round(p.x), y: Math.round(p.y), view: p.wanted })); } catch { /* it is only a convenience */ } };
+  const keep = () => { const p = scene?.player; if (!p || scene.busy || scene.gathered || scene.script) return; try { localStorage.setItem(PLACE_KEY, JSON.stringify({ room: scene.roomId, x: Math.round(p.x), y: Math.round(p.y), view: p.wanted })); } catch { /* it is only a convenience */ } };
   setInterval(() => { if (!document.hidden && scene?.controls && !scene.player?.walking) keep(); }, 2000);
   window.addEventListener('pagehide', keep);
 }
@@ -62,11 +63,20 @@ export function boot() {
 }
 
 export const world = {
-  /** Put the party in a room, with the camera and controls on the active detective. */
-  async start(roomId, detectiveId) {
-    await ready; scene.silenced = false; scene.before = null; scene.everyone = false; scene.setParty(detectiveId); scene.setControls(false);
-    await scene.enter(roomId, null, { at: placeIn(roomId) }); scene.setControls(true);
+  /** Put the party in a room, with the camera and controls on the active detective. `script` and `at`: the opening, see scene.js. */
+  async start(roomId, detectiveId, { script = null, at = null } = {}) {
+    await ready; scene.script = script; scene.silenced = false; scene.before = null; scene.everyone = false; scene.setParty(detectiveId); scene.setControls(false);
+    await scene.enter(roomId, null, { at: at || (script ? null : placeIn(roomId)) }); scene.setControls(true);
   },
+  /** The opening: what lies in the room and who is in it, or null to hand it back to the case. */
+  play(script) { scene.play(script); },
+  /** The view goes to a place in the room for so many seconds, or until somebody taps. */
+  look(at, seconds) { scene?.lens?.lookAt(at, seconds); scene?.player?.look(...at); },
+  mendClock: () => mendClock(scene).catch(scene.recover),
+  shot: () => shot(scene),
+  storm: () => storm(scene),
+  /** How far the detective is from a place in the room. */
+  away([x, y]) { const p = scene?.player; return p ? Math.hypot(p.x - x, p.y - y) : Infinity; },
   pause() { scene?.setControls(false); },
   resume() { if (scene?.room) scene.setControls(true); },
   goTo(roomId) { return scene.enter(roomId, scene.roomId).catch(scene.recover); },

@@ -44,6 +44,10 @@
 
 The collector who bought the detectives' debts belongs to the Black Ledger. He is not a guest and not the killer.
 
+## What the opening has to say
+
+The opening (`prologue`) replaced a briefing that was read. These facts are said nowhere else early on, so keep them if its words change: nobody may watch Edmund play; the piano did not miss a note at the shot; he carved left-handed; he meant to say something unpleasant after the music; the door took eight minutes, with everyone's back to the house. The first lie is Vera's and is true to her story: she had read the solicitor's letter and hides the quarrel. It must never be Felix's, or it would point at him. The telegram and the diary say only what the red box and the letter say anyway.
+
 ## Clues
 
 V, F, I = Vera, Felix, Iris.

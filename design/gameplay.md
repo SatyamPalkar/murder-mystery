@@ -16,11 +16,11 @@ Numbers, ledger text and resolvers are in `src/data/rules.js`; if the two files 
 | --- | --- | --- |
 | Title | Continue (if a save exists), New case | same |
 | Set-up | Pick a detective | Pick 2, 3 or 4, then a detective each. Seat order is pick order |
-| Briefing | Read | Read aloud together |
-| Letters | All four at once | One pass screen each. `dealLetters(n)`: 2 players hold letters 1+3 and 2+4; 3 hold 2, 1, 1; 4 hold one each |
-| Rule card | `TEXT.ruleSolo`, `TEXT.harmRule` | `TEXT.rule`, `TEXT.harmRule` |
+| Opening | Played, about two and a half minutes (section 1a). “Skip to the investigation” at every step | same, together on one screen; online each on their own |
+| Letters | Handed over the first time anybody looks at the red box. All four at once | One pass screen each. `dealLetters(n)`: 2 players hold letters 1+3 and 2+4; 3 hold 2, 1, 1; 4 hold one each |
+| Rule card | Just before the first vote. `TEXT.ruleSolo`, `TEXT.harmRule` | `TEXT.rule`, `TEXT.harmRule` |
 | Explore | No turns | Turns (section 2) |
-| Vote 1, receipt | At 3 clues | same |
+| Vote 1, receipt | At 3 clues, or up to 2 later for clues saved in the opening (`voteWaits`) | same |
 | Vote 2, confession | At 7 clues | same |
 | Charge opens | At 9 clues, 5 rooms seen and all 3 guests questioned (section 5) | same |
 | Vote 3, ferry | First time the charge is opened, after `TEXT.lastVote` is confirmed | same |
@@ -28,6 +28,22 @@ Numbers, ledger text and resolvers are in `src/data/rules.js`; if the two files 
 | Ending | Reveal (section 6) | same |
 
 New case over an existing save asks once: "Start again? The case in progress will be lost." Buttons: "Start again", "Keep my case".
+
+## 1a. The opening
+
+Players said the start did not hold them, and nobody wants to read everything. So it is played, the narrator speaks over it, and the rest of the story waits until it is needed. Words: `prologue` in `story.js`. Screens: `src/ui/opening.js`. Room effects: `src/world/opening.js`.
+
+| Step | What they do | It cannot go wrong because |
+| --- | --- | --- |
+| hall | Walk to the clock. The shot breaks it | after 26 seconds it is fired anyway |
+| door | Push when two rings meet, all fingers at once. About 10 good pushes | a push off the beat counts for less, never for nothing |
+| storm | One minute to save five things. Two are clues, two are only worth knowing, and the solicitor's letter always turns up | clues that are lost can be found the ordinary way. "No time limits" in the settings stops the clock |
+| lie | Vera says there was no trouble. Show her the letter | wrong picks are free, and she has a line for each |
+| note | Read what is in your own pocket | - |
+
+- **Saved:** the step (`act`) and what was kept (`saved`). A reload starts the step again.
+- **Online:** each plays on their own screen, but one shot is heard by all, a push helps everybody at the door, and what one saves is saved for all.
+- **Turns:** nothing in the opening costs an action.
 
 ## 2. Turns (2 to 4 players)
 

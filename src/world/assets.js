@@ -36,6 +36,7 @@ const loaders = {
       strips.forEach(([sx, sw], i) => tex.add(i, 0, sx - x, 0, Math.min(sw + 1, x + w - sx), h)); // each a pixel under the next, so that no seam shows
     });
   },
+  async bit(textures, id) { textures.addImage(`bit:${id}`, await picture(`rooms/${id}.webp`)); },
   async sheet(textures, id) {
     const { pages, frames } = atlas[id], k = small && id !== 'props' ? SMALL : 1;
     const images = await Promise.all(Array.from({ length: pages }, (_, i) => picture(`sprites/${k < 1 ? 'small/' : ''}${id}-${i}.webp`)));
@@ -78,6 +79,8 @@ export function makeShapes(textures) {
   shape('edge', 4, 64, (g, w, h) => { const d = g.createLinearGradient(0, 0, 0, h); [[0, 1], [.25, .82], [.6, .3], [1, 0]].forEach(([p, a]) => d.addColorStop(p, `rgba(5,6,10,${a})`)); g.fillStyle = d; g.fillRect(0, 0, w, h); });
   shape('arrow', 20, 28, (g, w, h) => { g.beginPath(); g.moveTo(4, 5); g.lineTo(w - 4, h / 2); g.lineTo(4, h - 5); g.lineWidth = 7; g.lineCap = g.lineJoin = 'round'; g.strokeStyle = '#0a0806'; g.stroke(); g.lineWidth = 3; g.strokeStyle = '#ffe7bd'; g.stroke(); });
   shape('drop', 4, 26, (g, w, h) => { const d = g.createLinearGradient(0, 0, 0, h); d.addColorStop(0, 'rgba(255,255,255,0)'); d.addColorStop(.85, 'rgba(255,255,255,.55)'); d.addColorStop(1, 'rgba(255,255,255,.95)'); g.fillStyle = d; g.beginPath(); g.moveTo(w / 2, 0); g.lineTo(w * .85, h - 2); g.arc(w / 2, h - 2, 1.4, 0, 3.2); g.closePath(); g.fill(); });
+  shape('splinter', 14, 5, (g, w, h) => { g.fillStyle = '#fff'; g.beginPath(); g.moveTo(0, h / 2); g.lineTo(w * .4, 0); g.lineTo(w, h * .6); g.lineTo(w * .3, h); g.fill(); });
+  shape('page', 26, 34, (g, w, h) => { g.fillStyle = '#e9dcc0'; g.fillRect(1, 1, w - 2, h - 2); g.fillStyle = 'rgba(60,40,25,.5)'; for (let y = 7; y < h - 6; y += 4) g.fillRect(5, y, w - 10 - (y % 3) * 3, 1); });
   // A cast shadow: darkest at the feet (left edge), widening and fading away from them.
   shape('shade', 192, 64, (g, w, h) => {
     for (let i = 0; i < 48; i++) { const t = i / 47, r = 11 + 17 * t, x = 28 + t * (w - 60), d = g.createRadialGradient(x, h / 2, 0, x, h / 2, r), a = .11 * (1 - t) ** 1.4; d.addColorStop(0, `rgba(0,0,0,${a})`); d.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = d; g.fillRect(x - r, h / 2 - r, 2 * r, 2 * r); }

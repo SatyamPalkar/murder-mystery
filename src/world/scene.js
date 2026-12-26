@@ -49,6 +49,7 @@ export class WorldScene extends window.Phaser.Scene {
     this.scenery = []; this.glints = []; this.signs = []; this.laid = []; this.trail = [];
     this.friends = new Set(); this.meeting = new Set(); this.everyone = false; this.sentAt = 0; this.sent = ''; // friends: the other players' detectives in this room
     this.murmur = null; this.passedAt = 0; // murmur: {a, text, until}, what a guest is muttering
+    this.script = null; // while the opening is played: {things: id -> {at, stand, face, name}, verb, guests: id -> {x, y, view}}, in place of the clues, doors and guests of the case
     this.gathered = null; // id -> [x, y] while everybody stands in the hall
     this.hud = []; this.readAt = 0; this.intent = null; this.leaving = null; this.waitUntil = 0; // intent: what the detective is turning to look at; leaving: the way out they are walking
     this.ring = this.add.image(0, 0, 'ring').setDepth(DEPTH.mark).setTint(0xffdca0).setBlendMode(this.glow).setAlpha(0);
@@ -64,7 +65,7 @@ export class WorldScene extends window.Phaser.Scene {
    */
   async enter(roomId, from, { spots = null, gathered = null, at = null } = {}) {
     this.busy = true; this.setNear(null); this.input2.clear(); this.intent = null;
-    const cam = this.cameras.main, cast = [...this.party, ...guests.map(g => g.id).filter(id => gathered || game.guestRoom(id) === roomId)];
+    const cam = this.cameras.main, cast = [...this.party, ...guests.map(g => g.id).filter(id => gathered || this.#roomOf(id) === roomId)];
     const ready = load(this.textures, [`room:${roomId}`, 'sheet:props', ...cast.map(id => `sheet:${id}`)]); ready.catch(() => {}); // reported below, once the light is out
     if (this.roomId) { audio.play('door'); await this.fade('Out'); }
     const late = setTimeout(() => bus.emit('waiting', { id: roomId }), PATIENCE);
@@ -95,13 +96,13 @@ export class WorldScene extends window.Phaser.Scene {
     this.trail = []; this.cameBy = from; this.cameAt = this.time.now; this.ring.at = null;
     this.refresh(true);
     this.lens.closeUp(null);
-    const first = !spots && !game.beenTo(roomId);
+    const first = !spots && !this.script && !game.beenTo(roomId);
     if (first) this.lens.lookAt(room.key, this.calm ? LOOK_CALM : LOOK);
     this.lens.snap(this.player);
     audio.room(roomId);
     cam.fadeIn(FADE + 140, 5, 6, 10);
     this.busy = false;
-    if (!spots) bus.emit('room', { id: roomId, first });
+    if (!spots && !this.script) bus.emit('room', { id: roomId, first });
     this.#preloadNext();
   }
 
@@ -146,6 +147,12 @@ export class WorldScene extends window.Phaser.Scene {
     this.party = ids;
   }
 
+  /** What there is to look at here, and where people are: the case says, or the opening while it is played. */
+  get #things() { return this.script ? this.script.things || {} : this.room.clues; }
+  #roomOf(id) { return this.script ? (this.script.guests?.[id] ? this.roomId : null) : game.guestRoom(id); }
+  /** Sets what the opening puts in the room, or hands the room back to the case. */
+  play(script) { this.script = script; this.refresh(); }
+
   /** Read the case again: clues, doors, guests, settings. */
   refresh(arriving = false) {
     if (!this.room) return;
@@ -157,10 +164,10 @@ export class WorldScene extends window.Phaser.Scene {
     audio.setRecord(!(over || this.silenced));
 
     const old = new Map(this.glints.map(g => [g.id, g])); // those that stay are left alone, or they would all blink
-    this.glints = Object.entries(this.room.clues).filter(([id]) => !game.found.has(id) && this.#offered(id)).map(([id, c]) => Object.assign(old.get(id) || {
+    this.glints = Object.entries(this.#things).filter(([id]) => (this.script || !game.found.has(id)) && this.#offered(id)).map(([id, c]) => Object.assign(old.get(id) || {
       id, c, seed: Math.random() * 6,
       star: this.add.image(c.at[0], c.at[1], 'sheet:props', 'clue_glint').setBlendMode(this.glow).setDepth(DEPTH.sign).setAlpha(0),
-    }, { marked: game.flags.has(`mark_${id}`) }));
+    }, { marked: Boolean(this.script) || game.flags.has(`mark_${id}`) }));
     old.forEach((g, id) => { if (!this.glints.includes(g)) g.star.destroy(); });
     this.laid.forEach(o => o.destroy());
     this.laid = (props[this.roomId] || []).filter(p => !p.until || !game.found.has(p.until)).map(p => {
@@ -168,17 +175,17 @@ export class WorldScene extends window.Phaser.Scene {
       return this.add.image(p.x, p.y, 'sheet:props', p.prop).setOrigin(...anchor).setScale((p.scale || 1) * w / (w * 2), (p.scale || 1) * h / (h * 2)).setDepth(p.flat ? DEPTH.flat : p.depth ?? p.y);
     });
     this.scenery.push(...this.laid);
-    const doors = game.doors(this.roomId);
+    const doors = this.script ? [] : game.doors(this.roomId);
     for (const s of this.signs) { const d = doors.find(q => q.to === s.to); s.open = Boolean(d?.open); s.label = d?.label || ''; s.text.setText(s.label); }
     for (const { id } of guests) this.#placeGuest(id, arriving);
     this.setNear(null);
   }
 
   /** Two clues may share one object: the piano shows its drawer only after its keys. */
-  #offered(id) { return game.canInspect(id) && !(id === 'piano_keys' && game.found.has('piano_keys')); }
+  #offered(id) { return this.script ? Boolean(this.script.things?.[id]) : game.canInspect(id) && !(id === 'piano_keys' && game.found.has('piano_keys')); }
 
   async #placeGuest(id, arriving) {
-    const held = this.gathered?.[id], here = held || game.guestRoom(id) === this.roomId, spot = held || game.guestSpot(id), roomId = this.roomId; let a = this.actors.get(id);
+    const held = this.gathered?.[id], here = held || this.#roomOf(id) === this.roomId, spot = held || this.script?.guests?.[id] || game.guestSpot(id), roomId = this.roomId; let a = this.actors.get(id);
     if (here && !a) {
       await load(this.textures, [`sheet:${id}`]);
       if (this.roomId !== roomId || this.actors.has(id)) return;
@@ -188,7 +195,7 @@ export class WorldScene extends window.Phaser.Scene {
     } else if (here && a) {
       a.view0 = spot.view || 'front';
       if (!a.leaving && Math.hypot(a.x - spot.x, a.y - spot.y) > 40 && !a.path) this.#send(a, spot);
-    } else if (a && !a.leaving) this.sendAway(id, game.guestRoom(id));
+    } else if (a && !a.leaving) this.sendAway(id, this.script ? null : game.guestRoom(id));
   }
   #send(a, spot) {
     const path = this.nav.path(a, spot);
@@ -224,17 +231,17 @@ export class WorldScene extends window.Phaser.Scene {
   setNear(next) {
     const key = n => n && `${n.kind}:${n.id}`;
     if (key(next) === key(this.near)) return;
-    this.near = next; bus.emit('near', next && { ...next });
+    this.near = next; bus.emit('near', next && { ...next, verb: this.script?.verb });
   }
 
   #findNear() {
     if (this.lens.glance) { this.setNear(null); return; } // nothing to offer while the camera is elsewhere
     const p = this.player; let best = null, score = 1;
     const offer = (kind, id, label, s) => { if (s < score) { score = s; best = { kind, id, label }; } };
-    for (const [id, c] of Object.entries(this.room.clues)) {
+    for (const [id, c] of Object.entries(this.#things)) {
       if (!this.#offered(id)) continue;
       const d = Math.min(Math.hypot(p.x - c.stand[0], (p.y - c.stand[1]) * 1.2) / REACH.stand, Math.hypot(p.x - c.at[0], p.y - c.at[1]) / REACH.object);
-      offer('clue', id, clues.find(q => q.id === id)?.object || '', d + (game.found.has(id) ? .4 : 0));
+      offer('clue', id, this.script ? c.name : clues.find(q => q.id === id)?.object || '', d + (game.found.has(id) ? .4 : 0));
     }
     for (const id of this.guestIds) { const a = this.actors.get(id); if (!a.leaving) offer('guest', id, guests.find(g => g.id === id).name, Math.hypot(p.x - a.x, (p.y - a.y) * 1.3) / REACH.guest); }
     for (const s of this.signs) if (s.open && !(s.to === this.cameBy && this.time.now - this.cameAt < TURN_AWAY)) offer('door', s.to, s.label, outside(p.x, p.y, s.door.zone) / REACH.door + .1);
@@ -251,7 +258,7 @@ export class WorldScene extends window.Phaser.Scene {
     }
     p.halt(); this.input2.clear(); // keys still held do not walk off again
     if (target.kind === 'guest') { const a = this.actors.get(target.id); if (!a) return; a.halt(); p.look(a.x, a.y); }
-    else { const c = this.room.clues[target.id]; p.look(c.at[0], c.at[1] + 40); }
+    else { const c = this.#things[target.id]; if (!c) return; p.look(c.at[0], c.at[1] + 40); }
     this.intent = { target, wait, left: PANEL_BY, since: 0 };
   }
   /** Turn to it, breathe, and only then look. */
@@ -270,7 +277,7 @@ export class WorldScene extends window.Phaser.Scene {
     let best = null, score = Infinity;
     const offer = (d, size, target) => { if (d <= Math.max(size, slack) && d < score) { score = d; best = target; } };
     for (const id of this.guestIds) { const a = this.actors.get(id); if (!a.leaving) offer(outside(x, y, [a.x - 26, a.y - 185, a.x + 26, a.y + 6]) * .8, 14, { kind: 'guest', id }); }
-    for (const [id, c] of Object.entries(this.room.clues)) if (this.#offered(id)) offer(Math.hypot(x - c.at[0], y - c.at[1]) * (game.found.has(id) ? 1.4 : 1), 46, { kind: 'clue', id });
+    for (const [id, c] of Object.entries(this.#things)) if (this.#offered(id)) offer(Math.hypot(x - c.at[0], y - c.at[1]) * (game.found.has(id) ? 1.4 : 1), 46, { kind: 'clue', id });
     for (const s of this.signs) if (s.open) { const [lx, ly] = s.door.label; const near = [s.door.zone, [lx - 60, ly - 22, lx + 60, ly + 22], ...(s.text.alpha > .3 ? [s.area] : [])].map(b => outside(x, y, b)); offer(8 + Math.min(...near), 20, { kind: 'door', id: s.to }); }
     return best;
   }
@@ -278,7 +285,7 @@ export class WorldScene extends window.Phaser.Scene {
   /** Walk to something and use it, or just walk. */
   goTowards(target, x, y, { held = false, touch = false } = {}) {
     const p = this.player; let to = { x, y };
-    if (target?.kind === 'clue') { const [sx, sy] = this.room.clues[target.id].stand; to = { x: sx, y: sy }; }
+    if (target?.kind === 'clue') { const [sx, sy] = this.#things[target.id].stand; to = { x: sx, y: sy }; }
     if (target?.kind === 'guest') { const a = this.actors.get(target.id), side = p.x < a.x ? -1 : 1; to = this.nav.free(a.x + side * 82, a.y + 6) ? { x: a.x + side * 82, y: a.y + 6 } : { x: a.x - side * 82, y: a.y + 6 }; }
     if (target?.kind === 'door') { const [x0, y0, x1, y1] = this.room.doors[target.id].zone; to = { x: (x0 + x1) / 2, y: (y0 + y1) / 2 }; }
     const path = this.nav.path(p, to); if (!path) return;
@@ -348,7 +355,7 @@ export class WorldScene extends window.Phaser.Scene {
   /** Nobody stands like a statue: now and then one person looks aside, and a detective left alone looks at what is in reach. */
   #idle(time, dt) {
     const p = this.player; p.idling = p.walking ? 0 : (p.idling || 0) + dt;
-    if (p.idling > 2.5 && p.idling - dt <= 2.5) { const c = this.near?.kind === 'clue' && this.room.clues[this.near.id].at, g = this.near?.kind === 'guest' && this.actors.get(this.near.id); if (c) p.look(c[0], c[1] + 40); else if (g) p.look(g.x, g.y); }
+    if (p.idling > 2.5 && p.idling - dt <= 2.5) { const c = this.near?.kind === 'clue' && this.#things[this.near.id]?.at, g = this.near?.kind === 'guest' && this.actors.get(this.near.id); if (c) p.look(c[0], c[1] + 40); else if (g) p.look(g.x, g.y); }
     if (this.calm) return;
     if (this.aside) { const { a, back, view, until } = this.aside; if (time > until) { if (!a.walking && a.wanted === view) a.face(back); a.away = false; this.aside = null; } return; }
     this.asideAt ||= time + 9000;

@@ -23,9 +23,9 @@ export function newTable(players, { storage = memory(), seed } = {}) {
 export function settle(game, vote = () => 'keep') {
   for (let step, guard = 0; (step = game.next()); guard++) {
     if (guard > 60) throw new Error(`Stuck on ${JSON.stringify(step)}`);
-    if (step.kind === 'intro') game.finishIntro();
+    if (step.kind === 'intro') { game.finishIntro(); game.enterRoom('hall'); }
     else if (step.kind === 'letters') game.readLetters(step.seat);
-    else if (step.kind === 'rules') { game.finishRules(); game.enterRoom('hall'); }
+    else if (step.kind === 'rules') game.finishRules();
     else if (step.kind === 'vote') game.castVote(step.round, step.seat, vote(step.round, step.seat));
     else if (step.kind === 'event') game.finishEvent(step.id);
     else if (step.kind === 'handover') game.passLantern();

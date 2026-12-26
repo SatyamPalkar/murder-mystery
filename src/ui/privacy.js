@@ -54,9 +54,9 @@ export function lettersScreen(id) {
       return [
         h('p', { class: 'eyebrow' }, game.nameOf(id)),
         h('h2', {}, letters.length > 1 ? 'Your private letters' : 'Your private letter'),
-        h('p', {}, game.detective(id).stake),
+        h('p', {}, TEXT.lettersFound), h('p', {}, game.detective(id).stake),
         h('div', { class: 'letter-pile' }, letters.map(l => letterPaper(l))),
-        h('div', { class: 'row' }, readable([game.detective(id).stake, ...letters.map(l => l.text)], { pause: 500 }), h('p', { class: 'fine' }, game.solo ? 'You can read them again in your private pages.' : 'You can read them again in your private pages. Tell the others as much as you like.'),
+        h('div', { class: 'row' }, readable([TEXT.lettersFound, game.detective(id).stake, ...letters.map(l => l.text)], { pause: 500 }), h('p', { class: 'fine' }, game.solo ? 'You can read them again in your private pages.' : 'You can read them again in your private pages. Tell the others as much as you like.'),
           button('Fold them away', () => panel.close(), { class: 'button primary', 'data-focus': true })),
       ];
     },

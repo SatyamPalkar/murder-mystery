@@ -18,20 +18,76 @@ export const title = {
 };
 
 // ---------------------------------------------------------------------------------------------
-export const intro = [
-  { id: 'arrival', time: '6:40 pm', room: 'garden', stage: 'Rain on black water. Lanterns crossing a causeway.',
-    text: 'Someone has bought your debts. The letter that told you so held an invitation to dine at Blackmere, and one line: “Come before the tide does.”' },
-  { id: 'dinner', time: '8:00 pm', room: 'music', stage: 'Candles, lilies, and three other guests.', faces: ['vera', 'felix', 'iris'],
-    text: 'The servants had been sent across the causeway before the water closed it. Edmund Vale carved badly, left-handed, and raised a glass to the harbour. “After the music,” he said, “I shall say something unpleasant.”' },
-  { id: 'nocturne', time: '9:10 pm', room: 'cloakroom', stage: 'A piano, through closed doors.',
-    text: 'Edmund never lets anyone watch him play. The doors were shut, the house was told to listen, and the nocturne began while your coats were still dripping on the rail.' },
-  { id: 'shot', time: '9:17 pm', room: 'hall', before: 'hall-whole', stage: 'White light. One shot. The clock case bursts.', sound: 'gunshot',
-    text: 'You had been two minutes in the hall when a bullet came through the study door and killed a clock. Behind the other door, the piano did not miss a note.' },
-  { id: 'door', time: '9:25 pm', room: 'study', stage: 'Shoulders against oak. The lock gives.', sound: 'crash',
-    text: 'It took you eight minutes to break the study door, with your backs to the house and anyone free to pass behind you. Rain blew in at an open window. Edmund lay dead beside his desk.' },
-  { id: 'begin', time: '9:30 pm', room: 'hall', stage: 'The nocturne, beginning again.',
-    text: 'The tide has the causeway until dawn. Three guests remain, and one of them hopes you will not look too closely. Across the hall, the music is still playing.' },
-];
+// The opening is played: `acts` are its steps in order, and a reload comes back to the one it left. The narrator speaks over
+// what is going on, so every line is short. What the case needs from it is listed in design/mystery.md.
+export const prologue = {
+  acts: ['hall', 'door', 'storm', 'lie', 'note'],
+  hall: {
+    place: 'Entrance hall, 9:15 pm', goal: 'Take your lantern to the old clock.', touch: 'Tap where you want to walk.', keys: 'Click where you want to walk, or use the arrow keys.',
+    tell: 'Somebody has bought your debts, and sent you here to dinner. Behind closed doors your host, Edmund Vale, is playing the piano. Nobody is allowed to watch.',
+    thing: 'Long-case clock',
+  },
+  shot: { place: 'Entrance hall, 9:17 pm', goal: 'It came from the study.',
+    tell: 'One shot, through the study door. It has killed the clock beside you. Behind the other door, the piano did not miss a note.' },
+  door: {
+    place: 'The study door', goal: 'Break it down.', together: 'Break it down, all of you.', how: 'Push when the rings meet.',
+    tell: 'The study is locked from the inside.',
+    // Said once the door has given way by so much.
+    asides: [
+      { at: .22, text: 'An hour ago he carved for you, badly and left-handed, and raised his glass. “After the music,” he said, “I shall say something unpleasant.”' },
+      { at: .66, text: 'You have your backs to the house. Anyone could be passing behind you.' },
+    ],
+    time: '9:25 pm', open: 'It took you eight minutes.',
+  },
+  storm: {
+    place: 'Study, 9:25 pm', goal: 'Save what you can from the storm.',
+    tell: 'Edmund Vale is dead beside his desk, and the storm has got in. Save what you can.',
+    seconds: 60, wedged: 'The last thing the wind finds is a book, and what was marking the page.',
+    over: 'You force the window shut. Whatever is wet now will have to be looked at again when it is dry.',
+    all: 'You have it all, and the window shut behind it.',
+  },
+  // Things to save, and how many seconds each will last. `clue`: it goes into the case book. The others are worth knowing and never needed.
+  // `vera`: what she says when it is held up to her.
+  things: [
+    { id: 'papers', clue: 'torn_envelope', name: 'Papers on the desk', at: [720, 190], stand: [720, 322], face: 'back', lasts: 32,
+      saved: 'An envelope for the relief fund accounts. It has been torn open, and it is empty.', lost: 'The papers have gone over the desk and into the wet.',
+      vera: 'That is Iris’s department. Do put it down, it is dripping.' },
+    { id: 'telegram', name: 'Paper in the hearth', at: [212, 800], stand: [330, 806], face: 'left', lasts: 42,
+      saved: 'A telegram, singed along one edge. “Constable crossing by first tide. Say nothing at table.”', lost: 'The draught has put the paper in the hearth on the fire.',
+      vera: 'A constable. He might have told me to lay another place.' },
+    { id: 'diary', name: 'Desk diary', at: [600, 205], stand: [600, 322], face: 'back', lasts: 50,
+      saved: 'His diary. For tomorrow, “Solicitor, ten o’clock.” For tonight, one line. “Tell them after the music.”', lost: 'Rain has turned the diary to blue water.',
+      vera: 'He wrote down everything he meant to do. It saved him from doing it.' },
+    { id: 'sill', clue: 'open_window', name: 'Window sill', at: [1050, 62], stand: [1064, 164], face: 'back', lasts: 60,
+      saved: 'Mud on the sill, and a latch lifted from the inside. He let somebody in.', lost: 'The rain has reached the sill before you.',
+      vera: 'Mud. In November, in Cornwall. How very suspicious.' },
+    { id: 'letter', clue: 'deeds_letter', name: 'Book by the armchair', at: [1120, 836], stand: [1060, 800], face: 'right', lasts: 60,
+      saved: 'A letter from his solicitor, marking the page. Somebody who wears scent has read it before you.', lost: null },
+  ],
+  lie: {
+    place: 'Study, 9:30 pm', guest: 'vera', at: { x: 757, y: 800, view: 'back' }, proof: 'letter', goal: 'She is lying. Show her what proves it.',
+    arrives: 'Vera Vale is in the doorway. She was married to him until a quarter of an hour ago.',
+    says: [
+      { speaker: 'vera', expr: 'shaken', text: 'No. Do not tell me. I can see his hand.' },
+      { speaker: 'vera', expr: 'calm', text: 'You will want to know whether we were happy. We were. There was no trouble at all between Edmund and me.' },
+    ],
+    others: [{ id: 'hole', name: 'The hole in the door', vera: 'A hole in a door. He is past minding the draught.' }],
+    caught: [
+      { speaker: 'vera', expr: 'guarded', text: 'Oh. You read other people’s books.' },
+      { speaker: 'vera', expr: 'guarded', text: 'I said that there was no trouble. That was a kindness to Edmund, and now you have spoiled it.' },
+      { speaker: 'vera', expr: 'calm', text: 'I shall be in the gallery. When you have a better question, bring it upstairs.' },
+      { expr: 'calm', text: 'She lied, and now you both know it. Everyone in this house will lie to you tonight. Show them the right thing.' },
+    ],
+    not: 'She has an answer for that. Try something else.',
+  },
+  note: {
+    eyebrow: 'In your own pocket', title: 'A folded note', sign: 'The Collector',
+    tell: 'You put the letter in your coat. There is something in the pocket that was not there at dinner.', each: 'There is one in every coat.',
+    text: 'I hold your debts. Tonight I shall offer to forgive them, a little at a time, in return for small favours. Nobody need ever know that you said yes.',
+    after: 'Your coats hung on the rail all through dinner. The tide has the causeway until dawn. There are three other people in this house, and one of them has killed a man.',
+    begin: 'Begin the investigation',
+  },
+};
 
 // ---------------------------------------------------------------------------------------------
 export const detectives = [
@@ -215,7 +271,7 @@ export const clues = [
 
 // ---------------------------------------------------------------------------------------------
 export const puzzles = [
-  { id: 'box', kind: 'dials', room: 'study', clue: 'dispatch_box', requires: [],
+  { id: 'box', kind: 'dials', room: 'study', clue: 'dispatch_box', requires: [], letters: true, // it sends them to their private letters
     title: 'The dispatch box', prompt: 'Three brass wheels, numbered 0 to 9. A flower, an anchor and a bell are cut above them.',
     dials: ['flower', 'anchor', 'bell'], answer: [6, 4, 8],
     wrong: ['The lid does not move.', 'Not that. Somebody here knows a number you do not.', 'The box keeps its opinion.'],
@@ -701,7 +757,7 @@ export const confront = {
 // Staged moments. trigger: every id in `all` done, at least `minClues` clues found, and the party in `room` (null = any).
 // effects: music 'stop' | lights 'fail' (a few seconds of dark) | moves: guest walks there and stays.
 export const events = [
-  { id: 'ev_lights', title: 'The lights fail', trigger: { all: [], minClues: 5, room: null },
+  { id: 'ev_lights', title: 'The lights fail', trigger: { all: [], minClues: 6, room: null },
     effects: { lights: 'fail', moves: [] },
     beats: [
       { expr: 'calm', text: 'Lightning, very close. Every candle in the house lies down at once.' },

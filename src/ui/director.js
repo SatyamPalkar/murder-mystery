@@ -7,7 +7,7 @@ import { wait } from './dom.js';
 import { openPanel, confirm } from './panels.js';
 import { createStage, playBeats } from './stage.js';
 import { titleScreen, helpScreen } from './title.js';
-import { openingScene, ruleCard } from './opening.js';
+import { opening, ruleCard } from './opening.js';
 import { lettersScreen, privately, privatePages, whosePages, shareWith, returnLantern } from './privacy.js';
 import { voteScreens, handOver } from './ledger.js';
 import { chargeOpening, chargeScreen, verdictScreen } from './charge.js';
@@ -63,9 +63,7 @@ export function createDirector(hud) {
   /** Deals with everything that is due, in the order the case gives it. */
   async function settle() {
     for (let step; (step = game.next()); sync()) {
-      if (step.kind === 'intro') { await openingScene(); game.finishIntro(); }
-      else if (step.kind === 'letters') await letters(step.seat);
-      else if (step.kind === 'rules') { await ruleCard(); game.finishRules(); }
+      if (step.kind === 'intro') await begin();
       else if (step.kind === 'ending') { await finale(); return; }
       else {
         await enterManor();
@@ -75,7 +73,21 @@ export function createDirector(hud) {
     if (game.phase === 'play') await enterManor();
   }
 
+  /** The opening is played in the manor itself. If it is skipped, the investigation begins at the front door. */
+  async function begin() {
+    hud.show(true);
+    const played = await opening(hud);
+    game.finishIntro();
+    if (!played) return;
+    game.enterRoom('study');
+    world.play(null);
+    walking = true;
+    hud.say(game.roomInfo('study').first);
+  }
+
   const INTERRUPTIONS = {
+    letters: ({ seat }) => letters(seat),
+    rules: async () => { await shareWith(game.active); await ruleCard(); game.finishRules(); },
     verdict: verdictScreen,
     vote: async ({ round }) => {
       await voteScreens(round);
@@ -93,7 +105,7 @@ export function createDirector(hud) {
   async function letters(id) {
     await privately(id, () => lettersScreen(id));
     game.readLetters(id);
-    if (game.phase === 'rules') await shareWith(game.active);
+    if (!game.solo && game.next()?.kind !== 'letters') await shareWith(game.active);
   }
 
   /** `elsewhere`: online, it happened to a friend in another room, so there are only the words. */
@@ -135,7 +147,10 @@ export function createDirector(hud) {
     await world.closeUp(id);
     if (seen.kind === 'clue') await clueCard(seen.clue, seen);
     else if (seen.kind === 'locked') await lockedCard(seen);
-    else await puzzleScreen(seen.puzzle, { letters: readPrivate });
+    else {
+      for (let due; (due = game.next())?.kind === 'letters';) await letters(due.seat); // the first lock sends them to their pockets
+      await puzzleScreen(seen.puzzle, { letters: readPrivate });
+    }
     world.closeUp(null);
   };
 

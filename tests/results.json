@@ -34,7 +34,7 @@
  {
   "part": "start-computer",
   "group": "Starting a case on a computer",
-  "name": "The opening scene plays and can be skipped",
+  "name": "The case opens in the hall, and the opening can be skipped",
   "status": "pass",
   "detail": "",
   "screenshot": "tests/shots/start-computer-05.jpg"
@@ -42,7 +42,7 @@
  {
   "part": "start-computer",
   "group": "Starting a case on a computer",
-  "name": "Each player reads private letters behind a “pass the screen” page",
+  "name": "The entrance hall appears and the detective walks with the arrow keys",
   "status": "pass",
   "detail": "",
   "screenshot": "tests/shots/start-computer-06.jpg"
@@ -50,7 +50,7 @@
  {
   "part": "start-computer",
   "group": "Starting a case on a computer",
-  "name": "The rules of the Black Ledger are for everyone, so nobody is asked to look away",
+  "name": "Clicking the broken clock walks over and examines it",
   "status": "pass",
   "detail": "",
   "screenshot": "tests/shots/start-computer-07.jpg"
@@ -58,7 +58,7 @@
  {
   "part": "start-computer",
   "group": "Starting a case on a computer",
-  "name": "The entrance hall appears and the detective walks with the arrow keys",
+  "name": "Standing beside something, E examines it",
   "status": "pass",
   "detail": "",
   "screenshot": "tests/shots/start-computer-08.jpg"
@@ -66,7 +66,7 @@
  {
   "part": "start-computer",
   "group": "Starting a case on a computer",
-  "name": "Clicking the broken clock walks over and examines it",
+  "name": "N opens the case book and the clue is written there",
   "status": "pass",
   "detail": "",
   "screenshot": "tests/shots/start-computer-09.jpg"
@@ -74,7 +74,7 @@
  {
   "part": "start-computer",
   "group": "Starting a case on a computer",
-  "name": "Standing beside something, E examines it",
+  "name": "M opens the map, and H a hint",
   "status": "pass",
   "detail": "",
   "screenshot": "tests/shots/start-computer-10.jpg"
@@ -82,7 +82,7 @@
  {
   "part": "start-computer",
   "group": "Starting a case on a computer",
-  "name": "N opens the case book and the clue is written there",
+  "name": "Tab never leaves an open window, and Escape opens the menu while walking",
   "status": "pass",
   "detail": "",
   "screenshot": "tests/shots/start-computer-11.jpg"
@@ -90,26 +90,10 @@
  {
   "part": "start-computer",
   "group": "Starting a case on a computer",
-  "name": "M opens the map, and H a hint",
-  "status": "pass",
-  "detail": "",
-  "screenshot": "tests/shots/start-computer-12.jpg"
- },
- {
-  "part": "start-computer",
-  "group": "Starting a case on a computer",
-  "name": "Tab never leaves an open window, and Escape opens the menu while walking",
-  "status": "pass",
-  "detail": "",
-  "screenshot": "tests/shots/start-computer-13.jpg"
- },
- {
-  "part": "start-computer",
-  "group": "Starting a case on a computer",
   "name": "Reloading the page brings back the same case, place and clues",
   "status": "pass",
   "detail": "",
-  "screenshot": "tests/shots/start-computer-14.jpg"
+  "screenshot": "tests/shots/start-computer-12.jpg"
  },
  {
   "part": "start-computer",
@@ -138,7 +122,7 @@
  {
   "part": "start-phone",
   "group": "Starting a case on a phone",
-  "name": "Alone, you get all four letters and no “pass the screen” pages",
+  "name": "The hall fits a phone, with every button big enough to press",
   "status": "pass",
   "detail": "",
   "screenshot": "tests/shots/start-phone-03.jpg"
@@ -146,7 +130,7 @@
  {
   "part": "start-phone",
   "group": "Starting a case on a phone",
-  "name": "The hall fits a phone, with every button big enough to press",
+  "name": "Tapping a doorway walks to the study",
   "status": "pass",
   "detail": "",
   "screenshot": "tests/shots/start-phone-04.jpg"
@@ -154,7 +138,7 @@
  {
   "part": "start-phone",
   "group": "Starting a case on a phone",
-  "name": "Tapping a doorway walks to the study",
+  "name": "Tapping the dust sheet shows what lies beneath it",
   "status": "pass",
   "detail": "",
   "screenshot": "tests/shots/start-phone-05.jpg"
@@ -162,7 +146,7 @@
  {
   "part": "start-phone",
   "group": "Starting a case on a phone",
-  "name": "Tapping the dust sheet shows what lies beneath it",
+  "name": "Only then can the scrap in his hand be taken",
   "status": "pass",
   "detail": "",
   "screenshot": "tests/shots/start-phone-06.jpg"
@@ -170,18 +154,10 @@
  {
   "part": "start-phone",
   "group": "Starting a case on a phone",
-  "name": "Only then can the scrap in his hand be taken",
+  "name": "The third clue brings the rules of the Black Ledger, and then the first vote",
   "status": "pass",
   "detail": "",
   "screenshot": "tests/shots/start-phone-07.jpg"
- },
- {
-  "part": "start-phone",
-  "group": "Starting a case on a phone",
-  "name": "The third clue brings the first vote",
-  "status": "pass",
-  "detail": "",
-  "screenshot": "tests/shots/start-phone-08.jpg"
  },
  {
   "part": "start-phone",
@@ -197,11 +173,243 @@
   "name": "Holding a choice seals it, and the collector sends an envelope",
   "status": "pass",
   "detail": "",
-  "screenshot": "tests/shots/start-phone-09.jpg"
+  "screenshot": "tests/shots/start-phone-08.jpg"
  },
  {
   "part": "start-phone",
   "group": "Starting a case on a phone",
+  "name": "Nothing went wrong behind the scenes, and nothing was fetched from another site",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "part": "opening",
+  "group": "The opening",
+  "name": "It begins in the hall, with one thing to do and the clock still whole",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/opening-01.jpg"
+ },
+ {
+  "part": "opening",
+  "group": "The opening",
+  "name": "Walking to the clock brings the shot, and the clock breaks",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/opening-02.jpg"
+ },
+ {
+  "part": "opening",
+  "group": "The opening",
+  "name": "The study door gives way to pushing",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/opening-03.jpg"
+ },
+ {
+  "part": "opening",
+  "group": "The opening",
+  "name": "In the storm there is a minute to save things, and what is saved goes into the case book",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/opening-04.jpg"
+ },
+ {
+  "part": "opening",
+  "group": "The opening",
+  "name": "What nobody saves is lost to the storm",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/opening-05.jpg"
+ },
+ {
+  "part": "opening",
+  "group": "The opening",
+  "name": "Reloading in the middle comes back to the storm, with what was saved",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/opening-06.jpg"
+ },
+ {
+  "part": "opening",
+  "group": "The opening",
+  "name": "The window can be shut early, and the solicitor’s letter turns up all the same",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/opening-07.jpg"
+ },
+ {
+  "part": "opening",
+  "group": "The opening",
+  "name": "Vera says there was no trouble, and holding up the wrong thing costs nothing",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/opening-08.jpg"
+ },
+ {
+  "part": "opening",
+  "group": "The opening",
+  "name": "The letter catches her in the lie",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/opening-09.jpg"
+ },
+ {
+  "part": "opening",
+  "group": "The opening",
+  "name": "There is a note from the collector in your own pocket",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/opening-10.jpg"
+ },
+ {
+  "part": "opening",
+  "group": "The opening",
+  "name": "Then the investigation begins in the study, with everybody in their places",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/opening-11.jpg"
+ },
+ {
+  "part": "opening",
+  "group": "The opening",
+  "name": "Nothing went wrong behind the scenes, and nothing was fetched from another site",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "part": "opening-table",
+  "group": "The opening",
+  "name": "The shot is fired even if nobody walks to the clock",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/opening-table-01.jpg"
+ },
+ {
+  "part": "opening-table",
+  "group": "The opening",
+  "name": "The door can be broken down from the keyboard",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/opening-table-02.jpg"
+ },
+ {
+  "part": "opening-table",
+  "group": "The opening",
+  "name": "With time limits switched off the storm waits",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/opening-table-03.jpg"
+ },
+ {
+  "part": "opening-table",
+  "group": "The opening",
+  "name": "Everything can be saved, and that ends the storm by itself",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/opening-table-04.jpg"
+ },
+ {
+  "part": "opening-table",
+  "group": "The opening",
+  "name": "The note is for both of them",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/opening-table-05.jpg"
+ },
+ {
+  "part": "opening-table",
+  "group": "The opening",
+  "name": "The first look at the red box sends each of them to their own letters, behind a “pass the screen” page",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/opening-table-06.jpg"
+ },
+ {
+  "part": "opening-table",
+  "group": "The opening",
+  "name": "The rules of the Black Ledger come just before the first offer, and everybody may look",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/opening-table-07.jpg"
+ },
+ {
+  "part": "opening-table",
+  "group": "The opening",
+  "name": "With movement kept down, every step can still be played",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/opening-table-08.jpg"
+ },
+ {
+  "part": "opening-table",
+  "group": "The opening",
+  "name": "Skipping in the middle of the storm goes straight to the case, and keeps what was saved",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/opening-table-09.jpg"
+ },
+ {
+  "part": "opening-table",
+  "group": "The opening",
+  "name": "Nothing went wrong behind the scenes, and nothing was fetched from another site",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "part": "online-opening",
+  "group": "Playing online",
+  "name": "Two friends begin the opening together",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/online-opening-01.jpg"
+ },
+ {
+  "part": "online-opening",
+  "group": "Playing online",
+  "name": "When one of them reaches the clock, both hear the shot",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/online-opening-02.jpg"
+ },
+ {
+  "part": "online-opening",
+  "group": "Playing online",
+  "name": "A push from one helps the other",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/online-opening-03.jpg"
+ },
+ {
+  "part": "online-opening",
+  "group": "Playing online",
+  "name": "What one of them saves is saved for both",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/online-opening-04.jpg"
+ },
+ {
+  "part": "online-opening",
+  "group": "Playing online",
+  "name": "One may skip ahead while the other plays on",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/online-opening-05.jpg"
+ },
+ {
+  "part": "online-opening",
+  "group": "Playing online",
+  "name": "Each of them holds different private letters once the box is found",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/online-opening-06.jpg"
+ },
+ {
+  "part": "online-opening",
+  "group": "Playing online",
   "name": "Nothing went wrong behind the scenes, and nothing was fetched from another site",
   "status": "pass",
   "detail": "",
@@ -218,7 +426,7 @@
  {
   "part": "online-two",
   "group": "Playing online",
-  "name": "The case begins on both screens, with different private letters",
+  "name": "The case begins on both screens",
   "status": "pass",
   "detail": "",
   "screenshot": "tests/shots/online-two-02.jpg"
@@ -586,7 +794,7 @@
  {
   "part": "online-four",
   "group": "Playing online",
-  "name": "All four read their letters and walk into the hall",
+  "name": "All four walk into the hall",
   "status": "pass",
   "detail": "",
   "screenshot": "tests/shots/online-four-02.jpg"
@@ -1714,7 +1922,7 @@
  {
   "part": "narrator",
   "group": "The narrator and the voices",
-  "name": "A detective is introduced aloud when chosen, and the opening is told part by part",
+  "name": "A detective is introduced aloud when chosen, and the narrator speaks over the opening",
   "status": "pass",
   "detail": "",
   "screenshot": "tests/shots/narrator-01.jpg"
@@ -1722,7 +1930,7 @@
  {
   "part": "narrator",
   "group": "The narrator and the voices",
-  "name": "Your private letters, the rules and the first room are read to you",
+  "name": "The first room is described to you",
   "status": "pass",
   "detail": "",
   "screenshot": "tests/shots/narrator-02.jpg"
@@ -1730,7 +1938,7 @@
  {
   "part": "narrator",
   "group": "The narrator and the voices",
-  "name": "A clue is read out in full, and can be stopped and heard again",
+  "name": "Your private letters are read to you when the red box is found",
   "status": "pass",
   "detail": "",
   "screenshot": "tests/shots/narrator-03.jpg"
@@ -1738,7 +1946,7 @@
  {
   "part": "narrator",
   "group": "The narrator and the voices",
-  "name": "Closing the card stops the reading",
+  "name": "A clue is read out in full, and can be stopped and heard again",
   "status": "pass",
   "detail": "",
   "screenshot": "tests/shots/narrator-04.jpg"
@@ -1746,7 +1954,7 @@
  {
   "part": "narrator",
   "group": "The narrator and the voices",
-  "name": "A guest is introduced, then answers in a voice of their own, and the lips follow it",
+  "name": "Closing the card stops the reading",
   "status": "pass",
   "detail": "",
   "screenshot": "tests/shots/narrator-05.jpg"
@@ -1754,7 +1962,7 @@
  {
   "part": "narrator",
   "group": "The narrator and the voices",
-  "name": "Leaving the conversation ends it",
+  "name": "A guest is introduced, then answers in a voice of their own, and the lips follow it",
   "status": "pass",
   "detail": "",
   "screenshot": "tests/shots/narrator-06.jpg"
@@ -1762,7 +1970,7 @@
  {
   "part": "narrator",
   "group": "The narrator and the voices",
-  "name": "Coming back to a room, the narrator has something new to say each time",
+  "name": "Leaving the conversation ends it",
   "status": "pass",
   "detail": "",
   "screenshot": "tests/shots/narrator-07.jpg"
@@ -1770,7 +1978,7 @@
  {
   "part": "narrator",
   "group": "The narrator and the voices",
-  "name": "The voices can be turned off in the settings",
+  "name": "Coming back to a room, the narrator has something new to say each time",
   "status": "pass",
   "detail": "",
   "screenshot": "tests/shots/narrator-08.jpg"
@@ -1778,7 +1986,7 @@
  {
   "part": "narrator",
   "group": "The narrator and the voices",
-  "name": "On a shared screen, private letters are not read out loud",
+  "name": "The voices can be turned off in the settings",
   "status": "pass",
   "detail": "",
   "screenshot": "tests/shots/narrator-09.jpg"
@@ -1786,7 +1994,7 @@
  {
   "part": "narrator",
   "group": "The narrator and the voices",
-  "name": "The reading button fits the clue card and the letters on a phone",
+  "name": "On a shared screen, private letters are not read out loud",
   "status": "pass",
   "detail": "",
   "screenshot": "tests/shots/narrator-10.jpg"
@@ -1794,10 +2002,18 @@
  {
   "part": "narrator",
   "group": "The narrator and the voices",
-  "name": "If a recording cannot be fetched, the words still come and the game goes on",
+  "name": "The reading button fits the clue card and the letters on a phone",
   "status": "pass",
   "detail": "",
   "screenshot": "tests/shots/narrator-11.jpg"
+ },
+ {
+  "part": "narrator",
+  "group": "The narrator and the voices",
+  "name": "If a recording cannot be fetched, the words still come and the game goes on",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/narrator-12.jpg"
  },
  {
   "part": "narrator",
@@ -1810,7 +2026,7 @@
  {
   "part": "bugs",
   "group": "The bugs reported in December",
-  "name": "The opening goes on by itself when the narrator has finished a part",
+  "name": "Guests mutter to themselves as you walk past",
   "status": "pass",
   "detail": "",
   "screenshot": "tests/shots/bugs-01.jpg"
@@ -1818,7 +2034,7 @@
  {
   "part": "bugs",
   "group": "The bugs reported in December",
-  "name": "The dinner has guests at it",
+  "name": "A guest who changes their story has the new answer in the case book, and it can be heard again",
   "status": "pass",
   "detail": "",
   "screenshot": "tests/shots/bugs-02.jpg"
@@ -1826,7 +2042,7 @@
  {
   "part": "bugs",
   "group": "The bugs reported in December",
-  "name": "The hall clock is whole until the shot is fired",
+  "name": "The narrator’s words never lie across the name of a door",
   "status": "pass",
   "detail": "",
   "screenshot": "tests/shots/bugs-03.jpg"
@@ -1834,34 +2050,10 @@
  {
   "part": "bugs",
   "group": "The bugs reported in December",
-  "name": "Guests mutter to themselves as you walk past",
-  "status": "pass",
-  "detail": "",
-  "screenshot": "tests/shots/bugs-04.jpg"
- },
- {
-  "part": "bugs",
-  "group": "The bugs reported in December",
-  "name": "A guest who changes their story has the new answer in the case book, and it can be heard again",
-  "status": "pass",
-  "detail": "",
-  "screenshot": "tests/shots/bugs-05.jpg"
- },
- {
-  "part": "bugs",
-  "group": "The bugs reported in December",
-  "name": "The narrator’s words never lie across the name of a door",
-  "status": "pass",
-  "detail": "",
-  "screenshot": "tests/shots/bugs-06.jpg"
- },
- {
-  "part": "bugs",
-  "group": "The bugs reported in December",
   "name": "On a phone, the last page keeps its words clear of the buttons",
   "status": "pass",
   "detail": "",
-  "screenshot": "tests/shots/bugs-07.jpg"
+  "screenshot": "tests/shots/bugs-04.jpg"
  },
  {
   "part": "bugs",
@@ -2341,6 +2533,48 @@
  {
   "group": "Closing the page never loses the case",
   "name": "Settings are kept, and a silly setting falls back to normal",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "The opening",
+  "name": "What is saved from the storm goes into the case book without costing a turn, and nothing else does",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "The opening",
+  "name": "Whatever the storm takes can still be found the ordinary way, and so can everything after skipping",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "The opening",
+  "name": "The first offer waits a little longer for those who saved clues, and comes in good time all the same",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "The opening",
+  "name": "The whole case can be solved after playing the opening to the end",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "The opening",
+  "name": "Private letters are handed over once somebody has looked at the red box, and only then",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "The opening",
+  "name": "A case that was saved at its letters or its rules, before the opening was played, goes on from there",
   "status": "pass",
   "detail": "",
   "screenshot": null

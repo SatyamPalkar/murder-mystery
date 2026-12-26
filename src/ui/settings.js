@@ -46,6 +46,7 @@ export function settingsScreen() {
       slider('voice', 'Narrator and voices'), slider('sound', 'Sounds'), slider('music', 'Music'), zoom, h('p', { class: 'fine' }, 'You can also zoom with two fingers, the mouse wheel, or + and −.'), speeds, sample,
       toggle('reducedMotion', 'Reduce movement', 'No rain, drifting or typing text'),
       toggle('tapToSeal', 'Tap twice instead of holding', 'For votes and for signing a charge'),
+      toggle('noHurry', 'No time limits', 'The storm waits for you'),
       h('p', { class: 'fine' }, CREDIT),
     ],
   });

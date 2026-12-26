@@ -9,7 +9,7 @@ const SAVE_VERSION = 1;
 const NOTE_LIMIT = 4000;
 const NAME_LIMIT = 14;
 
-export const DEFAULT_SETTINGS = { sound: 0.8, music: 0.6, voice: 0.9, textSpeed: 'normal', zoom: 1, reducedMotion: false, tapToSeal: false };
+export const DEFAULT_SETTINGS = { sound: 0.8, music: 0.6, voice: 0.9, textSpeed: 'normal', zoom: 1, reducedMotion: false, tapToSeal: false, noHurry: false };
 export const TEXT_SPEEDS = ['slow', 'normal', 'fast', 'instant'];
 
 /** Doors of the manor. `needs` is a clue that must be found before the way is open. */
@@ -26,14 +26,16 @@ const DOORS = {
  * Online, everybody has their own screen and walks where they like, so what belongs to one detective is kept by id:
  * how far through the opening they are, where they stand, and what they have already been shown.
  */
-const blankSeat = () => ({ step: 'intro', room: 'hall', been: [], heard: [], verdicts: 0, page: 0 });
+const blankSeat = () => ({ step: 'intro', act: 0, room: 'hall', been: [], heard: [], ruled: false, verdicts: 0, page: 0 });
 const SEALED = 'sealed'; // stands in for a vote that this browser may not know
 
-const SET_FIELDS = ['visited', 'found', 'asked', 'heard', 'solved', 'played', 'shown', 'lettersRead'];
+const SET_FIELDS = ['visited', 'found', 'asked', 'heard', 'solved', 'played', 'shown', 'lettersRead', 'saved'];
 const LATER = '|after'; // marks an answer given once the first story no longer stood
 
 const blankState = () => ({
-  phase: 'none', // none, intro, letters, rules, play, over
+  phase: 'none', // none, intro, play, over
+  act: 0, saved: new Set(), given: 0, // the opening: how far it is, what was kept from the storm, and how many of those are clues
+  dealt: false, ruled: false, // the private letters are handed over at the first lock, and the rules of the Black Ledger at the first vote
   seed: 0, ids: [], names: {}, activeSeat: 0, actionsLeft: 0, room: 'hall',
   visited: new Set(), found: new Set(), asked: new Set(), heard: new Set(), solved: new Set(), played: new Set(), shown: new Set(), lettersRead: new Set(),
   ferryCalled: false, votes: { receipt: {}, confession: {}, ferry: {} }, envelopes: { receipt: {}, confession: {} },
@@ -179,11 +181,34 @@ export class Case {
     return names;
   }
 
-  finishIntro() { this.#advancePhase('intro', 'letters'); }
-  finishRules() { this.#advancePhase('rules', 'play'); }
-  #advancePhase(from, to) {
-    if (this.phase !== from) return;
-    if (this.online) this.#mine.step = to; else this.state.phase = to;
+  // The opening is played in steps, so that a reload comes back to the step it left.
+  get act() { return this.online ? this.#mine.act : this.state.act; }
+  /** Online: how far somebody else is, or Infinity once they are walking about. */
+  actOf(id) { const seat = this.state.seats[id]; return !seat || seat.step === 'intro' ? seat?.act ?? 0 : Infinity; }
+  openAct(act) {
+    if (this.phase !== 'intro' || !this.story.prologue.acts[act]) return;
+    if (this.online) this.#mine.act = act; else this.state.act = act;
+    this.#save();
+  }
+  /** Something is kept from the storm. What is also a clue goes straight into the case book, and costs nobody a turn. */
+  rescue(thingId) {
+    const thing = this.story.prologue.things.find(t => t.id === thingId);
+    if (!thing || this.phase !== 'intro') return;
+    this.state.saved.add(thingId);
+    if (thing.clue && !this.state.found.has(thing.clue)) {
+      this.state.found.add(thing.clue);
+      this.state.given++;
+      if (this.online) this.state.foundBy[thing.clue] ||= this.me;
+    }
+    this.#save();
+  }
+  finishIntro() {
+    if (this.phase !== 'intro') return;
+    if (this.online) this.#mine.step = 'play'; else this.state.phase = 'play';
+    this.#save();
+  }
+  finishRules() {
+    if (this.online) this.#mine.ruled = true; else this.state.ruled = true;
     this.#save();
   }
 
@@ -192,10 +217,8 @@ export class Case {
     return this.story.letters.filter((_, i) => deal[i] === this.ids.indexOf(id));
   }
   readLetters(id) {
-    if (this.phase !== 'letters' || !this.ids.includes(id)) return;
+    if (!this.ids.includes(id)) return;
     this.state.lettersRead.add(id);
-    if (this.online) this.#mine.step = 'rules';
-    else if (this.ids.every(i => this.state.lettersRead.has(i))) this.state.phase = 'rules';
     this.#save();
   }
 
@@ -209,12 +232,13 @@ export class Case {
     const s = this.state;
     if (this.online) return this.#nextOnline();
     if (s.phase === 'none') return null;
-    if (s.phase === 'intro' || s.phase === 'rules') return { kind: s.phase };
-    if (s.phase === 'letters') return { kind: 'letters', seat: this.ids.find(i => !s.lettersRead.has(i)) };
+    if (s.phase === 'intro') return { kind: 'intro' };
     if (s.phase === 'over') return { kind: 'ending' };
     if (s.charges.length > s.chargesSeen) return { kind: 'verdict' };
+    const unread = s.dealt && this.ids.find(i => !s.lettersRead.has(i));
+    if (unread) return { kind: 'letters', seat: unread };
     const round = this.#roundDue();
-    if (round) return { kind: 'vote', round, seat: this.ids.find(i => !s.votes[round][i]) };
+    if (round) return s.ruled ? { kind: 'vote', round, seat: this.ids.find(i => !s.votes[round][i]) } : { kind: 'rules' };
     const event = this.story.events.find(e => this.#eventReady(e));
     if (event) return { kind: 'event', id: event.id };
     if (this.actionsLeft <= 0) return { kind: 'handover' };
@@ -224,12 +248,12 @@ export class Case {
   /** Online, each screen deals with its own part. A vote never holds up the others: only a charge waits for every ballot. */
   #nextOnline() {
     const s = this.state, { phase, me } = this;
-    if (phase === 'intro' || phase === 'rules') return { kind: phase };
-    if (phase === 'letters') return { kind: 'letters', seat: me };
+    if (phase === 'intro') return { kind: 'intro' };
     if (phase === 'over') return { kind: 'ending' };
     if (s.charges.length > this.#mine.verdicts) return { kind: 'verdict' };
+    if (s.dealt && !s.lettersRead.has(me)) return { kind: 'letters', seat: me };
     const round = this.#roundDue();
-    if (round && !s.votes[round][me]) return { kind: 'vote', round, seat: me };
+    if (round && !s.votes[round][me]) return this.#mine.ruled ? { kind: 'vote', round, seat: me } : { kind: 'rules' };
     const event = this.story.events.find(e => this.#eventReady(e));
     return event ? { kind: 'event', id: event.id, elsewhere: Boolean(event.trigger.room) && event.trigger.room !== this.room } : null;
   }
@@ -286,7 +310,11 @@ export class Case {
       const first = clue.requires.map(r => this.clue(r)).find(c => c && c.room === clue.room && !this.state.found.has(c.id));
       return first ? this.inspect(first.id) : null;
     }
-    if (clue.puzzle) return { kind: 'puzzle', puzzle: this.puzzle(clue.puzzle) };
+    if (clue.puzzle) {
+      const puzzle = this.puzzle(clue.puzzle);
+      if (puzzle.letters && !this.state.dealt) { this.state.dealt = true; this.#save(); }
+      return { kind: 'puzzle', puzzle };
+    }
     this.#find(clue);
     this.#save();
     return { kind: 'clue', clue, isNew: true };
@@ -406,7 +434,7 @@ export class Case {
   // ------------------------------------------------------------------------------------------- the Black Ledger
 
   #votesDone() { return this.rules.ROUNDS.filter(r => this.ids.length && this.ids.every(i => this.state.votes[r][i])); }
-  #roundDue() { return this.rules.voteDue(this.state.found.size, this.#votesDone(), this.state.ferryCalled); }
+  #roundDue() { return this.rules.voteDue(this.state.found.size, this.#votesDone(), this.state.ferryCalled, this.state.given); }
 
   /** What the ballot shows to one detective. */
   ballot(round, id) {
@@ -660,8 +688,12 @@ const missing = b => b.without && !this.state.found.has(b.without.clue);
     if (!ids.length || !['intro', 'letters', 'rules', 'play', 'over'].includes(raw.phase)) throw new Error('No case in this save.');
     const byDetective = (value, ok) => Object.fromEntries(ids.filter(i => ok(value?.[i])).map(i => [i, value[i]]));
 
+    // Older cases dealt the letters and the rules before anybody walked about.
+    const before = raw.dealt === undefined, begun = before && raw.phase !== 'intro';
     Object.assign(clean, {
-      phase: raw.phase, ids, seed: whole(raw.seed, 0, 1e6),
+      phase: ['letters', 'rules'].includes(raw.phase) ? 'play' : raw.phase, ids,
+      act: whole(raw.act, 0, this.story.prologue.acts.length - 1), saved: known(raw.saved, new Map(this.story.prologue.things.map(t => [t.id, t]))), given: whole(raw.given, 0, 9),
+      dealt: raw.dealt === true || begun, ruled: raw.ruled === true || (before && ['play', 'over'].includes(raw.phase)), seed: whole(raw.seed, 0, 1e6),
       names: this.#cleanNames(ids.map(id => ({ id, name: raw.names?.[id] }))),
       activeSeat: whole(raw.activeSeat, 0, ids.length - 1), actionsLeft: whole(raw.actionsLeft, 0, NUMBERS.actionsPerTurn, NUMBERS.actionsPerTurn),
       room: this.index.rooms.has(raw.room) ? raw.room : 'hall',
@@ -675,7 +707,7 @@ const missing = b => b.without && !this.state.found.has(b.without.clue);
     });
     if (raw.online === true && ids.length > 1) {
       clean.online = true;
-      for (const id of ids) clean.seats[id] = this.#cleanSeat(raw.seats?.[id]);
+      for (const id of ids) clean.seats[id] = this.#cleanSeat(raw.seats?.[id], before);
       for (const c of clean.found) if (ids.includes(raw.foundBy?.[c])) clean.foundBy[c] = raw.foundBy[c];
     }
     clean.solved = new Set(this.story.puzzles.filter(p => clean.found.has(p.clue)).map(p => p.id));
@@ -688,13 +720,13 @@ const missing = b => b.without && !this.state.found.has(b.without.clue);
     const settled = clean.charges.length > 0 && this.rules.afterCharge(clean.charges, this.story).over;
     if (settled) clean.phase = 'over';
     else if (clean.phase === 'over') clean.phase = 'play';
-    if (clean.phase === 'letters' && ids.every(i => clean.lettersRead.has(i))) clean.phase = 'rules';
     return clean;
   }
 
-  #cleanSeat(raw) {
+  #cleanSeat(raw, before) {
+    const step = ['letters', 'rules', 'play'].includes(raw?.step) ? 'play' : 'intro';
     return {
-      step: ['intro', 'letters', 'rules', 'play'].includes(raw?.step) ? raw.step : 'intro',
+      step, act: whole(raw?.act, 0, this.story.prologue.acts.length - 1), ruled: raw?.ruled === true || (before && raw?.step === 'play'),
       room: this.index.rooms.has(raw?.room) ? raw.room : 'hall',
       been: [...known(raw?.been, this.index.rooms)], heard: [...known(raw?.heard, this.index.events)],
       verdicts: whole(raw?.verdicts, 0, this.rules.NUMBERS.attempts), page: whole(raw?.page, 0, 20),
@@ -726,6 +758,7 @@ function cleanSettings(raw) {
     zoom: typeof raw?.zoom === 'number' && raw.zoom >= .2 && raw.zoom <= 5 ? raw.zoom : DEFAULT_SETTINGS.zoom,
     reducedMotion: raw?.reducedMotion === true,
     tapToSeal: raw?.tapToSeal === true,
+    noHurry: raw?.noHurry === true,
   };
 }
 

@@ -15,6 +15,7 @@ const PIANO = { C: 60, D: 62, E: 64, F: 65, G: 67, A: 69, B: 71 };
 let ctx = null, master, sfx, music, beds, voices, echo, noise, brown, bed = {}, record = null, recordOn = true, recordBuffer = null, coughAt = 0, room = 'hall', nextTick = 0;
 let volumes = { sound: .8, music: .6, voice: .9 }, ducked = 0; // how much of the record is left while something else matters, or 0
 let hushed = false; // somebody is speaking aloud
+let gale = false;   // a window is open on the storm
 
 const now = () => ctx.currentTime;
 const gain = (v, to) => { const g = ctx.createGain(); g.gain.value = v; if (to) g.connect(to); return g; };
@@ -67,6 +68,8 @@ const sounds = {
   door: () => { puff([420, 260], { len: .5, vol: .07, q: 9, attack: .2 }); tone([95, 60], { at: .42, len: .18, vol: .26, wet: .4 }); puff(500, { at: .42, len: .06, vol: .14, wet: .3 }); },
   crash: () => { tone([120, 45], { len: .35, vol: .7, wet: .4 }); puff([1400, 300], { len: .3, vol: .6, q: .5, wet: .5 }); for (let i = 0; i < 6; i++) puff(700 + Math.random() * 1800, { at: .06 + Math.random() * .3, len: .06, vol: .16, q: 5 }); },
   cough: () => cough(ctx, now(), 1.2, sfx),
+  gust: () => { puff([260, 760], { len: 1.5, vol: .9, q: .8, src: brown, attack: .35, type: 'lowpass' }); puff([700, 1700], { at: .1, len: 1.1, vol: .1, q: 1.6, attack: .4 }); sounds.paper(); },
+  shove: ({ hard = false } = {}) => { tone([hard ? 120 : 95, 48], { len: .2, vol: hard ? .6 : .34, wet: .3 }); puff([900, 260], { len: .13, vol: hard ? .4 : .2, q: .5, wet: .3 }); if (hard) for (let i = 0; i < 3; i++) puff(900 + Math.random() * 1800, { at: .02 + Math.random() * .14, len: .04, vol: .13, q: 6 }); },
   step: ({ floor = 'wood', vol = 1, foot = 0 } = {}) => {
     const v = vol * (.8 + Math.random() * .4), p = (foot ? 1.02 : .98) * (.95 + Math.random() * .1);
     if (floor === 'soft') { puff(260 * p, { len: .09, vol: .4 * v, type: 'lowpass' }); return; }
@@ -113,7 +116,7 @@ async function startRecord() {
 
 function applyRoom(seconds) {
   const r = ROOMS[room]; if (!ctx || !r) return;
-  glide(bed.rain.gain, r.rain * .5, seconds); glide(bed.rainTone.frequency, r.tone, seconds); glide(bed.wind.gain, r.wind, seconds);
+  glide(bed.rain.gain, r.rain * (gale ? 1.3 : .5), seconds); glide(bed.rainTone.frequency, gale ? 3400 : r.tone, seconds); glide(bed.wind.gain, r.wind * (gale ? 2.4 : 1), seconds);
   glide(bed.fire.gain, r.fire ? .5 : 0, seconds); glide(bed.water.gain, r.water ? 1 : 0, seconds); glide(echo.gain, r.echo, seconds);
   glide(bed.muffle.frequency, r.muffle, seconds); applyLevels(seconds);
 }
@@ -152,6 +155,7 @@ export const audio = {
   /** Unknown names are ignored, so a missing sound never stops the game. */
   play(name, options) { if (ctx && ctx.state === 'running' && !document.hidden) sounds[name]?.(options); },
   room(id) { if (ROOMS[id]) { room = id; applyRoom(1.2); } },
+  storm(on) { gale = on; applyRoom(on ? .4 : 1.4); },
   /** Hold the record down behind a voice. A number says how much of it is left. */
   duck(on) { ducked = on === true ? .45 : on || 0; applyLevels(); },
   /** The same, for as long as somebody speaks aloud. */

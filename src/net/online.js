@@ -2,14 +2,14 @@
 // copy: what a player does happens on their own screen at once and is sent to the host, whose answer replaces the copy,
 // with anything the host has not seen yet done again on top.
 //
-// Guest to host: hello, seat, act, at, say, here. Host to guest: room, case, at, say, no, here.
+// Guest to host: hello, seat, act, at, push, say, here. Host to guest: room, case, at, push, say, no, here.
 // Everything that arrives is checked before use: it comes from somebody else's browser.
 import { game } from '../case.js';
 import { bus } from '../bus.js';
 import { listen, call } from './link.js';
 
 const KEEP_KEY = 'blackmere-online-v1', TAB_KEY = 'blackmere-at-table';
-const VERSION = 1;
+const KEPT = 1, VERSION = 2; // how a table is kept in the browser, and how the players' pages talk to one another
 const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ', CODE_LENGTH = 5;
 const PULSE_MS = 2000, GONE_MS = 11000;
 const SEND_MS = 30;
@@ -20,7 +20,7 @@ const TAB = Math.random().toString(36).slice(2); // the same browser may have th
 /** What a player may do to the case, and whether it is allowed for them. The first argument of `own` calls is a detective. */
 const own = (me, id) => id === me;
 const COMMANDS = {
-  finishIntro: null, finishRules: null, readLetters: own, enterRoom: null, finishEvent: null, seenVerdict: null, turnEndingPage: null,
+  openAct: null, rescue: null, finishIntro: null, finishRules: null, readLetters: own, enterRoom: null, finishEvent: null, seenVerdict: null, turnEndingPage: null,
   inspect: null, attempt: null, ask: null, showEvidence: null, takeHint: null, openCharge: null,
   castVote: (me, round, id) => id === me, readEnvelope: (me, round, id) => id === me, writeNote: own,
   signCharge: (me, charge) => charge?.signer === me, sealFor: (me, id) => !here(id),
@@ -55,11 +55,11 @@ export const cleanCode = value => String(value ?? '').toUpperCase().replace(/[^A
 // ------------------------------------------------------------------------------------------------- what is kept
 
 function kept() {
-  try { const k = JSON.parse(localStorage.getItem(KEEP_KEY)); return k?.v === VERSION && cleanCode(k.code) === k.code ? k : null; } catch { return null; }
+  try { const k = JSON.parse(localStorage.getItem(KEEP_KEY)); return k?.v === KEPT && cleanCode(k.code) === k.code ? k : null; } catch { return null; }
 }
 function keep(patch) {
   if (role === 'host' && elsewhere()) { giveWay(); return; }
-  try { localStorage.setItem(KEEP_KEY, JSON.stringify({ v: VERSION, ...kept(), ...patch })); } catch { /* it can still be played, but not come back to */ }
+  try { localStorage.setItem(KEEP_KEY, JSON.stringify({ v: KEPT, ...kept(), ...patch })); } catch { /* it can still be played, but not come back to */ }
 }
 function forget() { try { localStorage.removeItem(KEEP_KEY); } catch { /* nothing was kept */ } }
 /** Marks this tab as being at a table, so that it goes back there by itself if the phone reloads the page. */
@@ -195,6 +195,7 @@ const receive = {
     else { sendSoon(); changed(); }
   },
   at(l, m) { const p = person(l.key), at = started && p?.seat && cleanPlace(m); if (at) moved(p.seat, at, l); },
+  push(l) { const p = person(l.key); if (started && p?.seat) pushed(p.seat, l); },
   say(l, m) { const p = person(l.key); if (p) spoken(p, m.text); },
 };
 
@@ -230,6 +231,11 @@ function moved(seat, at, from = null) {
   places.set(seat, at);
   if (role === 'host') for (const l of lines.values()) if (l !== from) l.line?.send({ t: 'at', seat, ...at });
 }
+/** Somebody puts a shoulder to the study door. It helps everybody who is at it, and nothing is kept. */
+function pushed(seat, from = null) {
+  if (from) bus.emit('online:push', { seat });
+  for (const l of lines.values()) if (l !== from) l.line?.send({ t: 'push', seat });
+}
 function spoken(p, words) {
   const said = text(words, CHAT_LENGTH);
   if (!said) return;
@@ -261,6 +267,7 @@ function startGuest(line, resolve, reject) {
       tell();
     } else if (m.t === 'case') takeCase(m);
     else if (m.t === 'at') { const at = cleanPlace(m); if (at && game.detective(m.seat)) places.set(m.seat, at); }
+    else if (m.t === 'push') { if (game.detective(m.seat)) bus.emit('online:push', { seat: m.seat }); }
     else if (m.t === 'say') hear({ key: Number(m.key), seat: game.detective(m.seat) ? m.seat : null, name: text(m.name, NAME_LENGTH), text: text(m.text, CHAT_LENGTH) });
   };
   line.send({ t: 'hello', v: VERSION, token, name: myName });
@@ -450,6 +457,7 @@ export const online = {
     sendRoom();
   },
 
+  push() { if (role === 'host') pushed(person(0).seat); else if (role) post?.send({ t: 'push' }); },
   say(words) { if (role === 'host') spoken(person(0), words); else if (text(words, 1)) post?.send({ t: 'say', text: text(words, CHAT_LENGTH) }); },
 
   /** Leaves the table. The case can be gone back to unless it is over. */

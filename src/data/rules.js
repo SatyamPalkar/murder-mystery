@@ -23,6 +23,7 @@ export const NUMBERS = {
   startMarks: 6,
   freeMarksPerPlayer: 2,       // the table walks free together at 2 marks each, added up
   actionsPerTurn: 3,           // 2-4 players; solo has no turns
+  voteWaits: 2,
   voteAtClues: { receipt: 3, confession: 7 }, // ferry comes when the charge is first opened
   chargeAtClues: 9,            // the charge gate, all three parts: see chargeGate()
   chargeAtRooms: 5,            // of 6, and every guest asked at least one question
@@ -85,6 +86,8 @@ const SOLO_MARKS = { receipt: { keep: -1, deal: -4 }, confession: { keep: 1, dea
 
 // Every fixed string of the ledger. {name} {next} {target} {choice} {clue} {room} {count} {needs} are filled by fill().
 export const TEXT = {
+  lettersFound: 'There is a locked red box on Edmund’s desk, with a flower, an anchor and a bell on its three wheels. You have seen those somewhere tonight. You go through your pockets.',
+  ledgerOpens: 'The collector is about to make his first offer. This is how he keeps his books.',
   rule: 'Marks are what you owe the collector, so fewer is better. Each of you starts with 6. Finish with {target} marks or fewer between you and you all walk free. Otherwise only the one who owes least goes free, and a tie frees no one. If the killer escapes, you cannot walk free together.',
   ruleSolo: 'Marks are what you owe the collector, so fewer is better. You start with 6. Finish with 2 or fewer and you walk free. If the killer confesses, your debt falls by 4.',
   harmRule: 'Each deal with the collector weakens the case. A weak case still brings an arrest, but no confession.',
@@ -233,12 +236,14 @@ export function dealLetters(players, letters = 4) {
 }
 
 /** Which vote is due now, or null. Call after every new clue, and when the charge is opened. */
-export function voteDue(foundCount, votesDone, openingCharge = false) {
+export function voteDue(foundCount, votesDone, openingCharge = false, given = 0) {
   // openingCharge must be true only after chargeGate() is open and the table has confirmed TEXT.lastVote.
   const next = ROUNDS.find(r => !votesDone.includes(r));
   if (!next) return null;
   if (next === 'ferry') return openingCharge && foundCount >= NUMBERS.chargeAtClues ? next : null;
-  return foundCount >= NUMBERS.voteAtClues[next] ? next : null;
+  // Clues that the opening put into their hands put the first offer off a little, or it would come before anybody had looked round.
+  const wait = next === 'receipt' ? Math.min(given, NUMBERS.voteWaits) : 0;
+  return foundCount >= NUMBERS.voteAtClues[next] + wait ? next : null;
 }
 
 /**

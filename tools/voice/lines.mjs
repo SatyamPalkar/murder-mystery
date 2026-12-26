@@ -28,9 +28,13 @@ export function spoken(text) {
 
 export function all() {
   lines.clear();
-  narrator(story.title.tagline, story.intro.map(b => b.text));
+  narrator(story.title.tagline);
+  const { hall, shot, door, storm, things, lie, note } = story.prologue;
+  narrator(hall.tell, shot.tell, door.tell, door.asides.map(a => a.text), door.open, storm.tell, storm.wedged, storm.over, storm.all, things.flatMap(t => [t.saved, t.lost]), lie.arrives, lie.not, note.tell, note.each, note.text, note.after);
+  for (const l of [...lie.says, ...lie.caught]) add(l.speaker || 'narrator', l.text, l.expr);
+  for (const t of [...things, ...lie.others]) add(lie.guest, t.vera, 'calm');
   for (const d of story.detectives) narrator(d.background, d.stake);
-  narrator(story.letters.map(l => l.text), TEXT.ruleSolo, TEXT.harmRule, [2, 3, 4].map(n => fill(TEXT.rule, { target: NUMBERS.freeMarksPerPlayer * n })));
+  narrator(story.letters.map(l => l.text), TEXT.lettersFound, TEXT.ledgerOpens, TEXT.ruleSolo, TEXT.harmRule, [2, 3, 4].map(n => fill(TEXT.rule, { target: NUMBERS.freeMarksPerPlayer * n })));
   for (const r of story.rooms) narrator(r.first, r.later, r.again);
   for (const c of story.clues) narrator(c.text, c.shown, HINT_TIERS.map(t => hintText(c, t.tier)), fill(TEXT.pointerDone, { clue: c.title }));
   narrator(HINT_CHARGE);

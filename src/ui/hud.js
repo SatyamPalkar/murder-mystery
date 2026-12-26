@@ -10,7 +10,7 @@ const CAPTION_MS = 6500;
 
 /** actions = {interact, hint, map, notebook, menu, endTurn, charge} */
 export function createHud(actions) {
-  const place = h('p', { class: 'hud-room' }), nudge = h('p', { class: 'hud-nudge' });
+  const place = h('p', { class: 'hud-room' }), nudge = h('p', { class: 'hud-nudge' }), how = h('p', { class: 'hud-how', hidden: true });
   const tool = (name, label, key, run) => h('button', { type: 'button', class: `tool tool-${name}`, 'aria-label': `${label} (${key})`, title: `${label} (${key})`, onclick: run }, icon(name), h('span', { class: 'tool-label', 'aria-hidden': 'true' }, label));
   const hint = tool('hint', 'Hint', 'H', actions.hint);
   const prompt = h('button', { type: 'button', class: 'prompt', hidden: true, onclick: actions.interact });
@@ -20,12 +20,17 @@ export function createHud(actions) {
   const friends = h('div', { class: 'hud-friends', role: 'group', 'aria-label': 'The others' });
   const chat = h('button', { type: 'button', class: 'button pass-lantern hud-chat', hidden: true, onclick: actions.chat, title: 'Talk (T)' }, icon('chat'), 'Talk');
   const caption = h('p', { class: 'caption', hidden: true });
+  // Only while the opening is played: how much time is left, a way to stop, and a way out.
+  const left = h('div', { class: 'hud-left', hidden: true, role: 'progressbar', 'aria-label': 'Time left' }, h('i')), finish = h('button', { type: 'button', class: 'button hud-finish', hidden: true });
+  const skip = h('button', { type: 'button', class: 'button quiet hud-skip', hidden: true }, 'Skip to the investigation');
+  let onFinish, onSkip;
+  finish.addEventListener('click', () => onFinish?.()); skip.addEventListener('click', () => onSkip?.());
   let lastFind = Date.now(), lastCount = 0, gateWasOpen = false, captionTimer, waiting = null;
 
   const el = h('div', { class: 'hud', hidden: true },
-    h('header', { class: 'hud-top' }, h('div', { class: 'hud-place' }, place, nudge),
-      h('nav', { class: 'tools', 'aria-label': 'Case tools' }, hint, tool('map', 'Map', 'M', actions.map), tool('book', 'Case book', 'N', actions.notebook), tool('menu', 'Menu', 'Esc', actions.menu), charge)),
-    caption, h('footer', { class: 'hud-foot' }, h('div', { class: 'hud-party' }, friends, lantern), h('div', { class: 'hud-centre' }, prompt), passOn, chat));
+    h('header', { class: 'hud-top' }, h('div', { class: 'hud-place' }, place, nudge, how, left),
+      h('nav', { class: 'tools', 'aria-label': 'Case tools' }, hint, tool('map', 'Map', 'M', actions.map), tool('book', 'Case book', 'N', actions.notebook), tool('menu', 'Menu', 'Esc', actions.menu), charge), skip),
+    caption, h('footer', { class: 'hud-foot' }, h('div', { class: 'hud-party' }, friends, lantern), h('div', { class: 'hud-centre' }, prompt, finish), passOn, chat));
 
   function drawLantern() {
     const left = game.actionsLeft;
@@ -66,6 +71,20 @@ export function createHud(actions) {
 
   return {
     el, say,
+    /** Takes the words on screen away. */
+    hush() { clearTimeout(captionTimer); caption.hidden = true; waiting = null; },
+    /** While the opening is played the case tools are put away. {place, goal, how, left, end: {label, run}, skip}, or null when it is over. */
+    opening(now) {
+      el.classList.toggle('opening', Boolean(now));
+      how.hidden = !now?.how; how.textContent = now?.how || '';
+      left.hidden = typeof now?.left !== 'number'; finish.hidden = !now?.end; skip.hidden = !now?.skip;
+      onFinish = now?.end?.run; onSkip = now?.skip;
+      if (!now) return;
+      if (place.textContent !== now.place) place.textContent = now.place;
+      if (nudge.textContent !== now.goal) { nudge.textContent = now.goal; nudge.classList.remove('fresh'); void nudge.offsetWidth; nudge.classList.add('fresh'); }
+      if (now.end) finish.textContent = now.end.label;
+      left.style.setProperty('--left', now.left ?? 1); left.classList.toggle('late', now.left < .3);
+    },
     show(on) { el.hidden = !on; lastFind = Date.now(); lastCount = game.found.size; gateWasOpen = on && game.hasEnoughToCharge; waiting = null; },
     near(thing) {
       prompt.hidden = !thing;
@@ -92,8 +111,8 @@ export function createHud(actions) {
   };
 }
 
-const promptText = ({ kind, id, label }) => ({
-  clue: () => `Examine: ${label || game.clue(id).object}`,
+const promptText = ({ kind, id, label, verb }) => ({
+  clue: () => (verb ? `${verb}: ${label}` : `Examine: ${label || game.clue(id).object}`),
   guest: () => `Talk to ${game.guest(id).name}`,
   door: () => `Go to the ${game.roomInfo(id)?.name.toLowerCase() || label}`,
 })[kind]();
