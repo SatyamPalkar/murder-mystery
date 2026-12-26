@@ -151,6 +151,25 @@ describe('Naming the wrong person has a price', () => {
     assert.ok(game.questionsFor('vera').every(q => q.asked));
     assert.ok(game.statements('vera').length > 0);
   });
+  test('The case book holds only what a guest really said to you', () => {
+    const felix = story.guests.find(g => g.id === 'felix'), q = felix.questions.find(x => x.id === 'q_felix_record'), texts = answer => answer.map(a => a.text);
+    const book = game => game.statements('felix').filter(s => s.about === q.text).map(s => s.lines);
+    const admit = game => { for (const id of ['q_vera_cough', 'q_felix_where', 'q_felix_cough']) game.state.asked.add(id); };
+    const late = newTable(1).game; settle(late); late.state.found.add('gramophone'); admit(late);
+    assert.deepEqual(late.ask(q.id).lines.map(l => l.text), texts(q.after.answer));
+    assert.deepEqual(book(late), [texts(q.after.answer)], 'asked only after he owned up: the old lie was never told');
+    const { game, storage } = newTable(1); settle(game); game.state.found.add('gramophone');
+    game.ask(q.id); assert.deepEqual(book(game), [texts(q.answer)]);
+    admit(game); assert.deepEqual(book(game), [texts(q.answer)], 'nothing changes until he is asked again');
+    game.ask(q.id); assert.deepEqual(book(game), [texts(q.answer), texts(q.after.answer)]);
+    assert.deepEqual(book(open(storage)), [texts(q.answer), texts(q.after.answer)], 'and it is still so after a reload');
+  });
+  test('What guests mutter changes once the music has stopped, and an accused guest mutters nothing', () => {
+    const { game } = ready(1);
+    game.state.played.delete('ev_silence'); assert.deepEqual(game.mutterings('iris'), story.barks.iris.early);
+    game.state.played.add('ev_silence'); assert.deepEqual(game.mutterings('iris'), story.barks.iris.late);
+    charge(game, { answers: { who: 'iris' } }); assert.deepEqual(game.mutterings('iris'), []);
+  });
   test('Making the same charge twice is refused and costs nothing', () => {
     const { game } = ready(1);
     charge(game, { answers: { who: 'vera' } });

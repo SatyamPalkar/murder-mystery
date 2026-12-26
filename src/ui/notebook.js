@@ -9,6 +9,7 @@ import { game } from '../case.js';
 import { audio } from '../audio.js';
 import { TEXT } from '../data/rules.js';
 import { voice } from '../voice.js';
+import { listenButton } from './listen.js';
 
 let lastTab = 'evidence';
 
@@ -73,10 +74,13 @@ function evidence(panel) {
   return [...loose, h('ul', { class: 'entries' }, items)];
 }
 
+/** The same words again, as they were spoken. */
+const hearAgain = (guest, { seen, lines }) => { const button = listenButton([seen, ...lines.map(text => ({ speaker: guest.id, text }))].filter(Boolean), { begin: false, label: 'Hear it again' }); return button && h('dd', { class: 'hear' }, button); };
+
 function statements(guest) {
   const said = game.statements(guest.id);
   return [
     h('div', { class: 'guest-head' }, face(guest.id), h('div', {}, h('h3', {}, guest.name), h('p', { class: 'fine' }, guest.role), game.isSilent(guest.id) && h('p', { class: 'fine' }, 'Accused. Will say no more.'))),
-    said.length ? h('dl', { class: 'said' }, said.map(s => h('div', {}, h('dt', {}, s.about), s.seen && h('dd', { class: 'seen' }, s.seen), s.lines.map(l => h('dd', {}, l))))) : h('p', { class: 'empty' }, `You have not questioned ${guest.name} yet.`),
+    said.length ? h('dl', { class: 'said' }, said.map(s => h('div', {}, h('dt', {}, s.about, s.changed && h('span', { class: 'tag' }, 'a new answer')), s.seen && h('dd', { class: 'seen' }, s.seen), s.lines.map(l => h('dd', {}, l)), hearAgain(guest, s)))) : h('p', { class: 'empty' }, `You have not questioned ${guest.name} yet.`),
   ];
 }

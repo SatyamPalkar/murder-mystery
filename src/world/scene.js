@@ -31,6 +31,7 @@ const TURN_AWAY = 1200;         // ms before the door just come in by is offered
 const TOUCH_WAIT = 50;          // ms before feet follow a finger, which may turn out to be the first of two
 const BEFORE_PANEL = .12, BEFORE_PANEL_STANDING = .06, PANEL_BY = .45; // seconds
 const EARSHOT = 900;
+const PASSING = 235, PASSING_EVERY = 400; // room pixels within which a guest may mutter, and ms between offers
 const TELL = 90, STILL = 2000; // online, ms between words of where this detective is, moving and standing
 const FONT = '"Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif';
 const between = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -47,6 +48,7 @@ export class WorldScene extends window.Phaser.Scene {
     this.controls = false; this.wanted = false; this.staging = false; this.busy = false; this.near = null; this.actors = new Map(); this.guestIds = new Set(); this.party = [];
     this.scenery = []; this.glints = []; this.signs = []; this.laid = []; this.trail = [];
     this.friends = new Set(); this.meeting = new Set(); this.everyone = false; this.sentAt = 0; this.sent = ''; // friends: the other players' detectives in this room
+    this.murmur = null; this.passedAt = 0; // murmur: {a, text, until}, what a guest is muttering
     this.gathered = null; // id -> [x, y] while everybody stands in the hall
     this.hud = []; this.readAt = 0; this.intent = null; this.leaving = null; this.waitUntil = 0; // intent: what the detective is turning to look at; leaving: the way out they are walking
     this.ring = this.add.image(0, 0, 'ring').setDepth(DEPTH.mark).setTint(0xffdca0).setBlendMode(this.glow).setAlpha(0);
@@ -115,6 +117,7 @@ export class WorldScene extends window.Phaser.Scene {
 
   #clear() {
     [...this.scenery, ...this.glints.map(g => g.star), ...this.signs.flatMap(s => [s.text, s.arrow])].forEach(o => o.destroy());
+    this.murmur?.text.destroy(); this.murmur = null;
     this.actors.forEach(a => a.destroy());
     this.friends.forEach(id => this.actors.get(id)?.tag?.destroy());
     this.scenery = []; this.glints = []; this.signs = []; this.laid = []; this.actors.clear(); this.guestIds.clear(); this.friends.clear();
@@ -320,7 +323,7 @@ export class WorldScene extends window.Phaser.Scene {
     if (time > this.readAt) { this.readAt = time + LOOK_AGAIN; this.#readScreens(); }
     for (const a of this.actors.values()) a.veil += ((this.lens.hides(a.box) ? 0 : 1) - a.veil) * Math.min(1, dt * 6);
     this.lights2.update(time / 1000, lanterns); this.weather.update(dt); this.lens.update(dt, p);
-    this.#signs(time / 1000, dt);
+    this.#signs(time / 1000, dt); if (this.murmur) this.#murmur(dt);
     if (!this.controls || this.busy) return;
     this.#findNear();
     // Walking into an open doorway goes through it; a door the player has just come in by must be left first.
@@ -336,6 +339,7 @@ export class WorldScene extends window.Phaser.Scene {
   /** A guest looks round a moment after somebody comes near, and turns to them only if they stay. */
   #notice(a, dt) {
     const p = this.player, d = Math.hypot(a.x - p.x, (a.y - p.y) * 1.3);
+    if (d < PASSING && p.walking && this.controls && !this.murmur && this.time.now > this.passedAt) { this.passedAt = this.time.now + PASSING_EVERY; bus.emit('passed', { id: a.id }); }
     if (d < 185) { a.seen = (a.seen || 0) + dt; a.lost = 0; a.late ||= .25 + Math.random() * .35; } else if (d > 230) { a.lost = (a.lost || 0) + dt; a.seen = 0; }
     if (a.seen > .5 && d < 124) a.look(p.x, p.y, false); else if (a.seen > a.late) a.glance(p.x, p.y, a.view0);
     else if (a.lost > 1.5 && !a.away) { a.face(a.view0); a.late = 0; }
@@ -433,6 +437,18 @@ export class WorldScene extends window.Phaser.Scene {
       a.tag.setPosition(a.x, Math.max(a.box[1] - 4 * unit, this.lens.view.y + (this.lens.head + 34) * unit)).setScale(.5 * unit).setAlpha(a.shown * (this.controls || a.saidUntil < Infinity ? .95 : 0));
     }
   }
+  /** Words over a guest's head for a few seconds. */
+  mutter(id, words, seconds) {
+    const a = this.actors.get(id); if (!a || a.leaving) return;
+    this.murmur?.text.destroy();
+    this.murmur = { a, until: this.time.now + seconds * 1000, text: this.add.text(a.x, a.y, `“${words}”`, { fontFamily: FONT, fontSize: '34px', fontStyle: 'italic', color: '#f0e6cf', stroke: '#0a0806', strokeThickness: 7, align: 'center', wordWrap: { width: 460 } }).setOrigin(.5, 1).setDepth(DEPTH.sign).setAlpha(0) };
+  }
+  #murmur(dt) {
+    const { a, text, until } = this.murmur, v = this.lens.view, unit = this.lens.ratio / this.lens.zoom, half = text.width * .25 * unit, on = this.time.now < until && this.controls && !this.busy && !a.leaving;
+    text.setScale(.5 * unit).setPosition(between(a.x, v.x + half + 8 * unit, v.x + v.w - half - 8 * unit), Math.max(a.box[1] - 6 * unit, v.y + (this.lens.head + 16) * unit + text.height * .5 * unit));
+    text.alpha += ((on ? 1 : 0) - text.alpha) * Math.min(1, dt * 7);
+    if (!on && text.alpha < .03) { text.destroy(); this.murmur = null; }
+  }
   async #meet(id) {
     const { roomId } = this;
     if (this.meeting.has(id)) return;
@@ -472,7 +488,8 @@ export class WorldScene extends window.Phaser.Scene {
       put(s.text, cx - dx * 10, sy - dy * 7).setScale(.5 * v.unit);
       put(s.arrow, cx + dx * (half + 6), sy + dy * 14).setScale(.5 * v.unit).setRotation(Math.atan2(dy, dx));
       s.area = [v.x + (cx - hw) * v.unit, v.y + (sy - hh) * v.unit, v.x + (cx + hw) * v.unit, v.y + (sy + hh) * v.unit];
-      const hidden = covered(s.area, [p.x - 40, p.y - 190, p.x + 40, p.y]) > .05; // never across the player's face
+      const hidden = covered(s.area, [p.x - 40, p.y - 190, p.x + 40, p.y]) > .05 // never across the player's face
+        || this.hud.some(b => covered([cx - hw, sy - hh, cx + hw, sy + hh], b) > .02); // nor across words that have just come up: it fades, and comes back clear of them
       s.text.alpha += ((s.open && show && !hidden && !on ? (away ? .8 : .62) : 0) - s.text.alpha) * Math.min(1, dt * 6);
       s.arrow.setAlpha(away ? s.text.alpha : 0);
     }

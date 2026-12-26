@@ -102,7 +102,7 @@ function setupScreen() {
       return [
         roomBackdrop('cloakroom'),
         h('div', { class: 'setup' },
-          h('header', {}, h('h2', {}, 'Who was at dinner?'), h('p', {}, 'Choose one to four detectives. Everyone shares this screen and takes turns with the lantern.')),
+          h('header', {}, h('h2', {}, 'Who was at dinner?'), h('p', {}, 'Choose one detective to investigate alone, or up to four to share this screen and take turns with the lantern.')),
           h('ul', { class: 'detectives' }, cards.map(c => c.el)),
           h('div', { class: 'row' }, button('Back', () => panel.close()), begin)),
       ];

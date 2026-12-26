@@ -39,6 +39,7 @@ export function all() {
     narrator(g.role);
     for (const [mood, text] of Object.entries(g.greeting)) add(g.id, text, mood);
     for (const q of g.questions) { narrator(q.once); for (const a of [...q.answer, ...(q.after?.answer || [])]) add(g.id, a.text, a.expr); }
+    for (const text of [...story.barks[g.id].early, ...story.barks[g.id].late]) add(g.id, text, 'guarded');
     for (const a of [g.accused, ...g.default]) add(g.id, a.text, a.expr);
     for (const by of Object.values(story.confront)) for (const a of [by[g.id], by[g.id]?.after]) if (a) add(g.id, a.text, a.expr);
   }

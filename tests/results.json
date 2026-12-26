@@ -1808,6 +1808,118 @@
   "screenshot": null
  },
  {
+  "part": "bugs",
+  "group": "The bugs reported in December",
+  "name": "The opening goes on by itself when the narrator has finished a part",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/bugs-01.jpg"
+ },
+ {
+  "part": "bugs",
+  "group": "The bugs reported in December",
+  "name": "The dinner has guests at it",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/bugs-02.jpg"
+ },
+ {
+  "part": "bugs",
+  "group": "The bugs reported in December",
+  "name": "The hall clock is whole until the shot is fired",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/bugs-03.jpg"
+ },
+ {
+  "part": "bugs",
+  "group": "The bugs reported in December",
+  "name": "Guests mutter to themselves as you walk past",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/bugs-04.jpg"
+ },
+ {
+  "part": "bugs",
+  "group": "The bugs reported in December",
+  "name": "A guest who changes their story has the new answer in the case book, and it can be heard again",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/bugs-05.jpg"
+ },
+ {
+  "part": "bugs",
+  "group": "The bugs reported in December",
+  "name": "The narrator’s words never lie across the name of a door",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/bugs-06.jpg"
+ },
+ {
+  "part": "bugs",
+  "group": "The bugs reported in December",
+  "name": "On a phone, the last page keeps its words clear of the buttons",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/bugs-07.jpg"
+ },
+ {
+  "part": "bugs",
+  "group": "The bugs reported in December",
+  "name": "An iPhone with its silent switch on is asked to play the sound all the same",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "part": "bugs",
+  "group": "The bugs reported in December",
+  "name": "An invitation sent in a message has a picture and a title",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "part": "bugs",
+  "group": "The bugs reported in December",
+  "name": "Nothing went wrong behind the scenes, and nothing was fetched from another site",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "part": "online-sign",
+  "group": "Playing online",
+  "name": "A friend draws up the charge",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/online-sign-01.jpg"
+ },
+ {
+  "part": "online-sign",
+  "group": "Playing online",
+  "name": "If the host’s device drops out as it is signed, the friend is told what is happening",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/online-sign-02.jpg"
+ },
+ {
+  "part": "online-sign",
+  "group": "Playing online",
+  "name": "The charge goes through as soon as the host is back",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/online-sign-03.jpg"
+ },
+ {
+  "part": "online-sign",
+  "group": "Playing online",
+  "name": "Nothing went wrong behind the scenes, and nothing was fetched from another site",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
   "part": "frames",
   "group": "Saves, blocked storage and other conditions",
   "name": "The game plays inside another page",
@@ -1991,6 +2103,20 @@
  {
   "group": "Naming the wrong person has a price",
   "name": "The person you accused will not answer again, but their old answers stay in the notebook",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "Naming the wrong person has a price",
+  "name": "The case book holds only what a guest really said to you",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "Naming the wrong person has a price",
+  "name": "What guests mutter changes once the music has stopped, and an accused guest mutters nothing",
   "status": "pass",
   "detail": "",
   "screenshot": null

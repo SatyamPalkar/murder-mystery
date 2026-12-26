@@ -140,6 +140,8 @@ export const audio = {
   unlock() {
     if (!ctx) {
       const Ctx = window.AudioContext || window.webkitAudioContext; if (!Ctx) return;
+      // An iPhone with its silent switch on plays no sound from a page unless the page says that sound is what it is for (iOS 17).
+      try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { /* then the switch decides */ }
       try { ctx = new Ctx(); } catch { return; }
       build(); applyRoom(2); setInterval(tick, 250);
       startRecord().catch(() => { record = null; });
@@ -160,13 +162,13 @@ export const audio = {
     const bytes = await file.arrayBuffer();
     return new Promise((resolve, reject) => { ctx.decodeAudioData(bytes, resolve, reject)?.catch?.(reject); }); // older Safari has no promise here
   },
-  /** Plays a recorded line. The narrator is close by; a guest is in the room. Returns {over, stop, level}, or null. */
-  speak(buffer, { narrator = true } = {}) {
+  /** Plays a recorded line. The narrator is close by; a guest is in the room. `level` below 1 is a voice further off. Returns {over, stop, level}, or null. */
+  speak(buffer, { narrator = true, level = 1 } = {}) {
     if (!this.canSpeak) return null;
-    const src = ctx.createBufferSource(), out = gain(1, voices), ear = ctx.createAnalyser(), heard = new Uint8Array(512);
+    const src = ctx.createBufferSource(), out = gain(level, voices), ear = ctx.createAnalyser(), heard = new Uint8Array(512);
     src.buffer = buffer; ear.fftSize = 512; src.connect(ear); src.connect(out);
     if (!narrator) out.connect(gain(.14, bed.voiceEcho));
-    this.hush(true);
+    if (level === 1) this.hush(true); // the music gives way, but not to a mutter
     let end; const over = new Promise(r => { end = r; });
     src.onended = end; src.start();
     return {

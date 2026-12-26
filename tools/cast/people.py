@@ -276,7 +276,7 @@ def vera():
     for nd in m.node_tree.nodes:
         if nd.type=='NORMAL_MAP': nd.inputs[0].default_value=.22
         if nd.type=='MAP_RANGE': nd.inputs[3].default_value=.55; nd.inputs[4].default_value=.38
-    p.drop(p.body,lambda c,u,m:.12<c.z<1.0); p.drop(p.head,lambda c,u,m:c.y>.150 and c.z<1.675 or 'opacity' in m and (c.y>.1 or c.z<1.52) or .125<u[0]<.205 and .2<u[1]<.37); chest(p,'Female_Adult_11',1.53)
+    p.drop(p.body,lambda c,u,m:.12<c.z<1.0 and abs(c.x)<.27); p.drop(p.head,lambda c,u,m:c.y>.150 and c.z<1.675 or 'opacity' in m and (c.y>.1 or c.z<1.52) or .125<u[0]<.205 and .2<u[1]<.37); chest(p,'Female_Adult_11',1.53)
     t=hair_dye('vera',p.headname,'#0f0b0b','#30272a',streak=.55); N=t.shape[0]; yy,xx=np.mgrid[0:N,0:N]/N; q=load(tex(p.headname,'head')); h,s,v=hsv(q); lips=((xx-.5)/.055)**2+((yy-.405)/.020)**2<1; lm=np.asarray(Image.fromarray(((lips&(s>.33))*255).astype('uint8')).filter(ImageFilter.GaussianBlur(2)))/255.*.55; t=t*(1-lm[...,None])+srgb('#7c2028')*lm[...,None]; p.head_texture(t)
     hm=[hair_mat('h1','#1c1513'),hair_mat('h2','#2f2522'),hair_mat('h3','#8f8a87')]
     knot=Vector((0,.168,1.612)); wave=lambda x,y,z:Vector((.10*math.sin(z*150+y*60),0,.16*math.sin(y*85+abs(x)*70)))

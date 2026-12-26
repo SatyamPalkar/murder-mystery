@@ -9,6 +9,7 @@ import { game } from '../case.js';
 import { audio } from '../audio.js';
 import { bus } from '../bus.js';
 import { voice } from '../voice.js';
+import { online } from '../net/online.js';
 import { accusation } from '../data/story.js';
 import { SLOTS, TEXT, fill } from '../data/rules.js';
 
@@ -106,8 +107,16 @@ export function chargeScreen() {
         return [h('h3', {}, 'The charge'), h('ul', { class: 'charge-lines' }, lines), place];
       }
 
+      /** Online, only the host can open the votes: the charge is sent, and their phone may have gone to sleep. */
+      function waitForHost() {
+        const place = page.querySelector('.signing'), say = () => place.replaceChildren(h('p', { class: 'lead', role: 'status' }, online.status === 'open' ? 'Signed. Waiting for the verdict.' : `Signed. The device of ${online.people.find(p => p.key === 0)?.name || 'the host'} cannot be reached just now. Keep this page open: the charge is sent as soon as they are back.`));
+        for (const b of steps) b.disabled = true;
+        say(); bus.on('online', say); panel.closed.then(() => bus.off('online', say));
+      }
       async function sign() {
-        if (!await game.signCharge({ ...d })) return;
+        const answer = game.signCharge({ ...d });
+        if (answer instanceof Promise) waitForHost();
+        if (!await answer) { if (panel.el.isConnected) go('sign'); return; }
         audio.play('gavel');
         d.signer = game.ownScreen ? game.active : null;
         panel.close(true);

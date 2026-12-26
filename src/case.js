@@ -29,12 +29,13 @@ const DOORS = {
 const blankSeat = () => ({ step: 'intro', room: 'hall', been: [], heard: [], verdicts: 0, page: 0 });
 const SEALED = 'sealed'; // stands in for a vote that this browser may not know
 
-const SET_FIELDS = ['visited', 'found', 'asked', 'solved', 'played', 'shown', 'lettersRead'];
+const SET_FIELDS = ['visited', 'found', 'asked', 'heard', 'solved', 'played', 'shown', 'lettersRead'];
+const LATER = '|after'; // marks an answer given once the first story no longer stood
 
 const blankState = () => ({
   phase: 'none', // none, intro, letters, rules, play, over
   seed: 0, ids: [], names: {}, activeSeat: 0, actionsLeft: 0, room: 'hall',
-  visited: new Set(), found: new Set(), asked: new Set(), solved: new Set(), played: new Set(), shown: new Set(), lettersRead: new Set(),
+  visited: new Set(), found: new Set(), asked: new Set(), heard: new Set(), solved: new Set(), played: new Set(), shown: new Set(), lettersRead: new Set(),
   ferryCalled: false, votes: { receipt: {}, confession: {}, ferry: {} }, envelopes: { receipt: {}, confession: {} },
   charges: [], chargesSeen: 0, hintTiers: {}, solutionHints: 0, marked: null, notes: {}, endingPage: 0,
   online: false, seats: {}, foundBy: {},
@@ -339,15 +340,24 @@ export class Case {
       if (!this.done(q.requires) || this.isSilent(q.guest) || this.actionsLeft <= 0) return null;
       this.state.asked.add(questionId);
       this.#spendAction();
-      this.#save();
     }
+    const heard = questionId + (this.#changed(q) ? LATER : ''), before = this.state.heard.size;
+    this.state.heard.add(heard);
+    if (isNew || this.state.heard.size > before) this.#save();
     const puzzle = this.story.puzzles.find(p => p.requires.includes(questionId) && this.puzzleOpen(p.id));
     return { lines: this.#answerLines(q, isNew), isNew, puzzle };
   }
+  #changed(q) { return Boolean(q.after) && this.done(q.after.requires); }
   /** `first`: what they do before they answer is seen only the first time. */
   #answerLines(q, first) {
-    if (q.after && this.done(q.after.requires)) return q.after.answer.map(a => ({ ...a, speaker: q.guest })); // the old story no longer stands
+    if (this.#changed(q)) return q.after.answer.map(a => ({ ...a, speaker: q.guest })); // the old story no longer stands
     return [...(q.once && first ? [{ expr: q.answer[0].expr, text: q.once, of: q.guest }] : []), ...q.answer.map(a => ({ ...a, speaker: q.guest }))];
+  }
+
+  /** What a guest may mutter as somebody passes. It changes once the music has stopped. */
+  mutterings(guestId) {
+    const { early, late } = this.story.barks[guestId];
+    return this.isSilent(guestId) ? [] : this.state.played.has('ev_silence') ? late : early;
   }
 
   /** Show a found clue to a guest. Always free. */
@@ -374,11 +384,18 @@ export class Case {
     return { expr, text: guest.greeting[expr], speaker: guestId };
   }
 
-  /** The shared record of what a guest has said: answers, then remarks on evidence. */
+  /** The shared record of what a guest has said to the table, and nothing else: answers, then remarks on evidence. */
   statements(guestId) {
     const guest = this.guest(guestId);
-    const answers = guest.questions.filter(q => this.state.asked.has(q.id)).map(q => ({ about: q.text, seen: q.once, lines: q.answer.map(a => a.text) }));
-    const remarks = [...this.state.shown].map(k => k.split('|')).filter(k => k[1] === guestId).map(([clueId, , after]) => {
+    const { asked, heard, shown } = this.state, words = answer => answer.map(a => a.text);
+    const answers = guest.questions.filter(q => asked.has(q.id)).flatMap(q => {
+      const later = heard.has(q.id + LATER), first = heard.has(q.id) || !later;
+      return [
+        first && { about: q.text, seen: q.once, lines: words(q.answer) },
+        later && { about: q.text, changed: first, lines: words(q.after.answer) },
+      ].filter(Boolean);
+    });
+    const remarks = [...shown].map(k => k.split('|')).filter(k => k[1] === guestId).map(([clueId, , after]) => {
       const entry = this.story.confront[clueId]?.[guestId];
       const line = entry ? (after ? entry.after : entry) : guest.default[clueId.length % 2];
       return { about: `Shown: ${this.clue(clueId).title}`, lines: [line.text] };
@@ -649,6 +666,7 @@ const missing = b => b.without && !this.state.found.has(b.without.clue);
       activeSeat: whole(raw.activeSeat, 0, ids.length - 1), actionsLeft: whole(raw.actionsLeft, 0, NUMBERS.actionsPerTurn, NUMBERS.actionsPerTurn),
       room: this.index.rooms.has(raw.room) ? raw.room : 'hall',
       visited: known(raw.visited, this.index.rooms), found: known(raw.found, this.index.clues), asked: known(raw.asked, this.index.questions),
+      heard: new Set(list(raw.heard).filter(k => typeof k === 'string' && this.#knownAnswer(k))),
       played: known(raw.played, this.index.events), lettersRead: new Set(list(raw.lettersRead).filter(i => ids.includes(i))),
       shown: new Set(list(raw.shown).filter(k => typeof k === 'string' && this.#knownRemark(k))),
       ferryCalled: raw.ferryCalled === true, solutionHints: whole(raw.solutionHints, 0, 99), endingPage: whole(raw.endingPage, 0, 20),
@@ -683,6 +701,10 @@ const missing = b => b.without && !this.state.found.has(b.without.clue);
     };
   }
 
+  #knownAnswer(key) {
+    const [id, after] = key.split('|'), q = this.index.questions.get(id);
+    return Boolean(q) && (!after || Boolean(q.after));
+  }
   #knownRemark(key) {
     const [clueId, guestId, after] = key.split('|');
     return this.index.clues.has(clueId) && this.index.guests.has(guestId) && (!after || Boolean(this.story.confront[clueId]?.[guestId]?.after));

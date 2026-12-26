@@ -9,6 +9,7 @@ import { bus } from '../bus.js';
 import { world } from '../world/index.js';
 import { online } from '../net/online.js';
 import { connectOnline } from './online.js';
+import { mutterer } from './mutter.js';
 
 export function startUI() {
   const root = document.getElementById('ui');
@@ -34,6 +35,7 @@ export function startUI() {
     director.arrive();
   });
 
+  bus.on('passed', mutterer(() => director.idle));
   bus.on('waiting', ({ id }) => hud.say(`${game.roomInfo(id).name}…`));
 
   connectOnline(root, hud, () => director.remote());

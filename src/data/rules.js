@@ -59,22 +59,22 @@ export const VOTES = {
   },
   confession: {
     id: 'confession', title: 'The false confession',
-    intro: 'The collector slides a blank confession across the table. He will pay well for one name. Two names are worth nothing to him.',
+    intro: 'A blank confession has been pushed under the door, with the collector’s card pinned to it. He will pay well for one name. Two names are worth nothing to him.',
     keep: { label: 'Stay silent', note: 'If exactly one of the others signs, your debt falls by 1. Otherwise it rises by 1. You learn where to look next.' },
     deal: { label: 'Sign my name', note: 'If yours is the only name, your debt falls by 3. Otherwise it rises by 1. The case against the killer weakens. You learn one wrong method.' },
     solo: {
-      intro: 'The collector slides a blank confession across the table. There is only one name you could put on it.',
+      intro: 'A blank confession has been pushed under the door, with the collector’s card pinned to it. There is only one name you could put on it.',
       keep: { label: 'Leave it blank', note: 'Your debt rises by 1. The case stays whole. You learn where to look next.' },
       deal: { label: 'Sign my name', note: 'Your debt falls by 1. The case against the killer weakens. You learn one wrong method.' },
     },
   },
   ferry: {
     id: 'ferry', title: 'The last ferry',
-    intro: 'One boat will cross before the tide turns. A witness who leaves cannot speak against the killer at dawn.',
+    intro: 'The collector keeps a ferry of his own. It will cross once more before the tide turns, without a lamp, and it goes one way. The telephone line is down, so nobody ashore knows there has been a murder. A witness who leaves cannot speak against the killer at dawn.',
     keep: { label: 'Wait together', note: 'If everyone waits, your debt falls by 2. If exactly one boards, yours rises by 3. If more do, it stays as it is.' },
     deal: { label: 'Take the ferry', note: 'Board alone and everything you owe so far is cleared. If another boards too, your debt rises by 2. The case against the killer weakens.' },
     solo: {
-      intro: 'One boat will cross before the tide turns. A witness who leaves cannot speak against the killer at dawn.',
+      intro: 'The collector keeps a ferry of his own. It will cross once more before the tide turns, without a lamp, and it goes one way. The telephone line is down, so nobody ashore knows there has been a murder. A witness who leaves cannot speak against the killer at dawn.',
       keep: { label: 'Wait for dawn', note: 'Your debt falls by 1. The case stays whole.' },
       deal: { label: 'Take the ferry', note: 'Your debt falls by 4. The case against the killer weakens.' },
     },

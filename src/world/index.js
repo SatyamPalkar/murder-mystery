@@ -90,6 +90,8 @@ export const world = {
   get moving() { return Boolean(scene?.busy); },
   /** Online: a friend says something. */
   speech(id, words) { scene?.speech(id, words); },
+  /** A guest says something to nobody, over their head, for so many seconds. */
+  mutter(id, words, seconds) { scene?.mutter(id, words, seconds); },
   interact() { if (scene?.controls) scene.interact(); },
   /** For tests. */
   get scene() { return scene; },

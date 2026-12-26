@@ -19,18 +19,18 @@ export const title = {
 
 // ---------------------------------------------------------------------------------------------
 export const intro = [
-  { id: 'arrival', time: '6:40 pm', room: 'hall', stage: 'Rain on black water. Lanterns crossing a causeway.',
+  { id: 'arrival', time: '6:40 pm', room: 'garden', stage: 'Rain on black water. Lanterns crossing a causeway.',
     text: 'Someone has bought your debts. The letter that told you so held an invitation to dine at Blackmere, and one line: “Come before the tide does.”' },
-  { id: 'dinner', time: '8:00 pm', room: 'hall', stage: 'Candles. Four faces, and yours.',
+  { id: 'dinner', time: '8:00 pm', room: 'music', stage: 'Candles, lilies, and three other guests.', faces: ['vera', 'felix', 'iris'],
     text: 'The servants had been sent across the causeway before the water closed it. Edmund Vale carved badly, left-handed, and raised a glass to the harbour. “After the music,” he said, “I shall say something unpleasant.”' },
   { id: 'nocturne', time: '9:10 pm', room: 'cloakroom', stage: 'A piano, through closed doors.',
     text: 'Edmund never lets anyone watch him play. The doors were shut, the house was told to listen, and the nocturne began while your coats were still dripping on the rail.' },
-  { id: 'shot', time: '9:17 pm', room: 'hall', stage: 'White light. One shot. The clock case bursts.', sound: 'gunshot',
+  { id: 'shot', time: '9:17 pm', room: 'hall', before: 'hall-whole', stage: 'White light. One shot. The clock case bursts.', sound: 'gunshot',
     text: 'You had been two minutes in the hall when a bullet came through the study door and killed a clock. Behind the other door, the piano did not miss a note.' },
   { id: 'door', time: '9:25 pm', room: 'study', stage: 'Shoulders against oak. The lock gives.', sound: 'crash',
     text: 'It took you eight minutes to break the study door, with your backs to the house and anyone free to pass behind you. Rain blew in at an open window. Edmund lay dead beside his desk.' },
   { id: 'begin', time: '9:30 pm', room: 'hall', stage: 'The nocturne, beginning again.',
-    text: 'The tide has the causeway until dawn. Three guests remain, and one of them has lied to you already. Across the hall, the music is still playing.' },
+    text: 'The tide has the causeway until dawn. Three guests remain, and one of them hopes you will not look too closely. Across the hall, the music is still playing.' },
 ];
 
 // ---------------------------------------------------------------------------------------------
@@ -97,7 +97,7 @@ export const clues = [
     tags: ['time_of_death'], requires: [],
     hints: ['The shot broke more than the silence.', 'Look at the tall clock in the entrance hall.'] },
 
-  { id: 'body', room: 'study', object: 'Look beneath the dust sheet', title: 'Edmund Vale', shown: 'You tell them how Edmund died.',
+  { id: 'body', room: 'study', object: 'Dust sheet by the desk', title: 'Edmund Vale', shown: 'You tell them how Edmund died.',
     text: 'One wound, and powder burns on the shirt: whoever fired was within arm’s reach. The door key is in his own waistcoat pocket, and the open desk drawer holds only a revolver’s shape in green baize. Two fingers of his right hand are drawn tight to the palm by an old injury.',
     shortNote: 'Shot at arm’s length with his own missing revolver. He had locked the door himself. Old injury to the right hand.',
     tags: ['he_met_someone', 'could_not_play', 'weapon'], requires: [],
@@ -170,7 +170,7 @@ export const clues = [
     tags: ['route', 'weapon', 'piano_mark'], requires: [],
     hints: ['The storm brought somebody in with it.', 'Look at the floor by the lower doors of the winter garden.'] },
 
-  { id: 'wet_shoes', room: 'garden', object: 'Beside the wicker sofa', title: 'Wet galoshes', shown: 'You show the wet galoshes.',
+  { id: 'wet_shoes', room: 'garden', object: 'Shadow beside the wicker sofa', title: 'Wet galoshes', shown: 'You show the wet galoshes.',
     text: 'House galoshes, big enough to go over anybody’s shoes, pushed into the shadow of the sofa. The valet’s ticket is still tied to one heel: “Miss Bell, 3:40.” They are wet outside, dry within, and the lining is smeared with orange lily pollen.',
     shortNote: 'Lent to Iris at 3:40. Worn in the rain, over dry shoes with lily pollen on them, and then hidden.',
     tags: ['route', 'points_iris', 'points_felix'], requires: [],

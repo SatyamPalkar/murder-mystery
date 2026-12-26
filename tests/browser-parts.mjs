@@ -583,7 +583,7 @@ await all(tapOn(t), tapOn(b));
       await t.press(/^Case book/); await t.top.getByRole('button', { name: TEXT.chargeButton }).tap(); await t.sees(TEXT.lastVoteSolo);
       await t.key('Escape'); await t.walking(); assert.deepEqual(await called(), [false, 0]);
     });
-    await t.check('“Call the vote” calls it', async () => { await callLastVote(t); await carryOnTo(t, 'The last ferry'); await t.sees('One boat will cross before the tide turns.'); assert.deepEqual(await called(), [true, 0]); });
+    await t.check('“Call the vote” calls it', async () => { await callLastVote(t); await carryOnTo(t, 'The last ferry'); await t.sees('It will cross once more before the tide turns'); assert.deepEqual(await called(), [true, 0]); });
   } },
 
   doors: { group: 'Doors stay clear of the buttons', async play(t) {
@@ -902,7 +902,7 @@ await all(tapOn(t), tapOn(b));
     const room = id => story.rooms.find(r => r.id === id), clue = id => story.clues.find(c => c.id === id), guest = id => story.guests.find(g => g.id === id);
     await t.check('A detective is introduced aloud when chosen, and the opening is told part by part', async () => {
       await t.open('desktop'); await t.press('New case'); await t.press(/^Ash/); await reads(story.detectives[0].background); await t.press('Begin alone');
-      for (const beat of story.intro.slice(0, 2)) { await reads(beat.text); await t.press('Continue'); await t.press('Continue'); }
+      for (const beat of story.intro.slice(0, 2)) { await reads(beat.text); await t.press('Continue'); } // one press a part
       await reads(story.intro[2].text); assert.equal((await said()).length, 1); assert.ok(await hushed(), 'the music gives way');
     });
     await t.check('Your private letters, the rules and the first room are read to you', async () => {
@@ -939,6 +939,64 @@ await all(tapOn(t), tapOn(b));
     await t.check('If a recording cannot be fetched, the words still come and the game goes on', async () => {
       const { save } = start('hall'); await t.open('desktop', { save }); await t.page.route('**/art/voice/**', r => r.fulfill({ status: 404 })); t.expectMissing = true; await carryOn(t); await t.examine('hall_clock'); await t.sees(clue('hall_clock').text); await t.button('Listen again').waitFor(); await closeCard(t); await t.walking();
     });
+  } },
+
+  bugs: { group: 'The bugs reported in December', async play(t) {
+    const silent = { sound: .8, music: .6, voice: 0, textSpeed: 'instant' }, inBook = () => t.view.locator('.said').textContent();
+    await t.check('The opening goes on by itself when the narrator has finished a part', async () => {
+      await t.open('desktop', { settings: {} }); await t.press('New case'); await t.press(/^Ash/); await t.press('Begin alone'); await t.sees('6:40 pm');
+      await t.view.getByText('8:00 pm').waitFor({ timeout: 25000 });
+    });
+    await t.check('The dinner has guests at it', async () => { await t.view.waitForFunction(() => [...document.querySelectorAll('.opening-faces .face')].filter(f => f.naturalWidth && f.checkVisibility()).length === 3); });
+    await t.check('The hall clock is whole until the shot is fired', async () => {
+      const halls = () => t.view.evaluate(() => [...document.querySelectorAll('.opening-picture:last-child .backdrop')].map(b => b.style.backgroundImage.match(/rooms\/(.*)\.jpg/)[1]));
+      assert.ok(!(await halls()).includes('hall')); await t.press('Continue'); assert.ok(!(await halls()).includes('hall')); await t.press('Continue'); await t.page.waitForTimeout(400); assert.deepEqual(await halls(), ['hall']);
+    });
+    await t.check('Guests mutter to themselves as you walk past', async () => {
+      const { save } = start('gallery'); await t.open('desktop', { save }); await carryOn(t);
+      for (let i = 0; i < 12 && !await t.view.evaluate(() => __game.world.scene.murmur); i++) { await t.view.evaluate(n => { const s = __game.world.scene, v = s.actors.get('vera'); s.goTowards(null, v.x + (n % 2 ? -170 : 170), v.y + 60); }, i); await t.page.waitForTimeout(1500); }
+      const words = await t.view.evaluate(() => __game.world.scene.murmur?.text.text.replace(/\s+/g, ' ')); assert.ok(story.barks.vera.early.some(l => words?.includes(l)), String(words));
+      assert.deepEqual(await t.view.evaluate(() => __game.voice.said[0].split(':')[0]), 'vera');
+    });
+    await t.check('A guest who changes their story has the new answer in the case book, and it can be heard again', async () => {
+      const { save } = start('music', g => { g.state.found.add('gramophone'); for (const q of ['q_vera_cough', 'q_felix_where', 'q_felix_cough']) g.state.asked.add(q); g.ask('q_felix_record'); g.enterRoom('music'); });
+      await t.open('phone', { save }); await carryOn(t); await t.press('Case book'); await t.top.getByRole('tab', { name: 'Felix' }).tap();
+      assert.match(await inBook(), /I did, at ten past nine, as he told me to/); assert.doesNotMatch(await inBook(), /I stopped playing when you broke the door/);
+      await t.press('Hear it again'); await t.view.waitForFunction(() => __game.voice.speaking); assert.deepEqual(await t.layoutFaults(), []);
+    });
+    await t.check('The narrator’s words never lie across the name of a door', async () => {
+      const { save } = start('hall'); await t.open('desktop', { save, settings: silent }); await carryOn(t);
+      await t.view.evaluate(() => { const s = __game.world.scene; window.across = 0; s.events.on('postupdate', () => { const el = document.querySelector('.caption'), c = el.getBoundingClientRect(), v = s.lens.view; for (const g of s.signs) if (g.area && c.width && g.text.alpha > .3 && getComputedStyle(el).opacity > .3 && (g.area[0] - v.x) / v.unit < c.right && (g.area[2] - v.x) / v.unit > c.left && (g.area[1] - v.y) / v.unit < c.bottom - 6 && (g.area[3] - v.y) / v.unit > c.top + 6) window.across++; }); });
+      for (const room of ['gallery', 'hall', 'gallery']) { await t.goThrough(room); await t.page.waitForTimeout(3000); }
+      assert.ok(await t.view.evaluate(() => window.across) < 6);
+    });
+    await t.check('On a phone, the last page keeps its words clear of the buttons', async () => {
+      await t.open('phone', { save: saved(1, {}, g => { charge(g); g.turnEndingPage(20); }) }); await t.press('Continue'); await t.view.locator('.ending-truth').waitFor();
+      const hidden = await t.view.evaluate(() => { const row = document.querySelector('.ending-truth .ending-sheet > .row'); return getComputedStyle(row).position === 'sticky' && /rgb\(7, 10, 20\) 22px/.test(getComputedStyle(row).backgroundImage); }); assert.ok(hidden);
+    });
+    await t.check('An iPhone with its silent switch on is asked to play the sound all the same', async () => {
+      await t.context.addInitScript(() => { Object.defineProperty(navigator, 'audioSession', { value: { type: 'auto' }, configurable: true }); }); await t.reload(); await t.page.touchscreen.tap(20, 400);
+      assert.equal(await t.view.evaluate(() => navigator.audioSession.type), 'playback');
+    }, { shot: false });
+    await t.check('An invitation sent in a message has a picture and a title', async () => {
+      const found = await t.view.evaluate(async () => { const of = p => document.querySelector(`meta[property="og:${p}"]`)?.content, img = new Image(); img.src = `art/${of('image').split('/art/')[1]}`; await img.decode(); return [of('title'), img.naturalWidth, img.naturalHeight, of('image:width'), of('image:height')]; });
+      assert.match(found[0], /Death at Blackmere/); assert.deepEqual(found.slice(1), [1200, 630, '1200', '630']);
+    }, { shot: false });
+  } },
+
+  'online-sign': { group: 'Playing online', online: true, async play(t) {
+    const b = t.friend(), saves = savedOnline(2, (g, each, settled) => { g.seat = 'ash'; investigate(g); settled(); meetEveryone(g); for (const e of g.story.events) each(() => g.finishEvent(e.id)); settled(); each(() => { g.enterRoom('hall'); g.openCharge(); }); each(id => { while (g.unsealed.includes(id)) g.castVote('ferry', id, 'keep'); }); });
+    await t.check('A friend draws up the charge', async () => {
+      await t.open('desktop', saves[0]); await goBack(t); await t.walking(); await b.open('phone', saves[1]); await goBack(b); await b.walking();
+      await chargeAgain(b); await drawUp(b, ...RIGHT); await b.sees(/You sign for all of you/);
+    }, { on: b });
+    await t.check('If the host’s device drops out as it is signed, the friend is told what is happening', async () => {
+      await t.page.goto('about:blank'); await sign(b); await b.sees(/^Signed\./); await b.view.getByText(/Sam cannot be reached just now/).waitFor({ timeout: 40000 }); assert.deepEqual(await b.layoutFaults(), []);
+    }, { on: b });
+    await t.check('The charge goes through as soon as the host is back', async () => {
+      await t.page.goto(t.url); await t.loaded(); await b.view.locator('.ending-scene').waitFor({ timeout: 60000 }); assert.equal(await b.game(g => g.phase), 'over');
+    }, { on: b });
+    t.expectMissing = true;
   } },
 
   frames: { group: 'Saves, blocked storage and other conditions', async play(t) {
