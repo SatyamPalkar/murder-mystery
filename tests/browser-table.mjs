@@ -3,14 +3,14 @@ import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { SAVE_KEY } from '../src/case.js';
 
-const PICTURE_WIDTH = 960;
+const PICTURE_WIDTH = 880;
 export const SIZES = { desktop: { width: 1440, height: 900 }, tablet: { width: 1024, height: 768 }, phone: { width: 390, height: 844 }, small: { width: 360, height: 640 }, sideways: { width: 844, height: 390 } };
 
 export class Table {
   constructor(options) { Object.assign(this, options, { count: 0, problems: [] }); }
 
-  /** Opens the page. `save` is a saved case to start from, `storage` other things already kept in the browser. */
-  async open(size, { save, storage = {}, settings = { textSpeed: 'instant' }, path = '/', blockStorage = false, reducedMotion = 'no-preference' } = {}) {
+  /** Opens the page. `save` is a saved case to start from, `storage` other things already kept in the browser. `living`: draw the guests as living people, however slow that is without a graphics card; otherwise they stay pictures. */
+  async open(size, { save, storage = {}, settings = { textSpeed: 'instant' }, path = '/', blockStorage = false, reducedMotion = 'no-preference', living = false } = {}) {
     await this.context?.close();
     const touch = size !== 'desktop';
     this.size = size;
@@ -21,6 +21,7 @@ export class Table {
       if (block) Object.defineProperty(window, 'localStorage', { get() { throw new Error('Storage is blocked'); } });
       else try { if (!sessionStorage.started) { sessionStorage.started = 1; for (const [k, v] of Object.entries(entries)) localStorage.setItem(k, v); } } catch { /* a sandboxed frame has no storage */ }
     }, [kept, blockStorage]);
+    await this.context.addInitScript(on => { window[on ? 'BLACKMERE_LIVE_ALWAYS' : 'BLACKMERE_STILL'] = true; }, living);
     if (this.broker) await this.context.addInitScript(port => { window.BLACKMERE_BROKER = { host: '127.0.0.1', port, path: '/', secure: false, config: { iceServers: [] } }; }, this.broker);
     // Several browsers draw at once without a graphics card, so each draws at most fifteen times a second and is given more time.
     if (this.broker) await this.context.addInitScript(() => {
@@ -56,7 +57,7 @@ export class Table {
     const file = `${this.part}-${String(++this.count).padStart(2, '0')}.jpg`, { width, height } = SIZES[on.size];
     await on.page.waitForTimeout(450);
     const cdp = await on.context.newCDPSession(on.page);
-    const { data } = await cdp.send('Page.captureScreenshot', { format: 'jpeg', quality: 78, clip: { x: 0, y: 0, width, height, scale: PICTURE_WIDTH / width } });
+    const { data } = await cdp.send('Page.captureScreenshot', { format: 'jpeg', quality: 74, clip: { x: 0, y: 0, width, height, scale: PICTURE_WIDTH / width } });
     await cdp.detach();
     await writeFile(join(this.shots, file), Buffer.from(data, 'base64'));
     return `tests/shots/${file}`;

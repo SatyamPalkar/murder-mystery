@@ -33,5 +33,8 @@ A changed line is silent until it is recorded again, and `tests/voice.test.mjs` 
     node tools/voice/lines.mjs > /tmp/lines.json
     python tools/voice/speak.py /tmp/lines.json <folder with kokoro-v1.0.onnx and voices-v1.0.bin> .
     python tools/voice/check.py /tmp/lines.json . <folder with a sherpa-onnx Whisper model>
+    python tools/live/lips.py /tmp/lines.json <folder with Rhubarb Lip Sync 1.14> .
+
+The last one matches the lips of the living guests to the new recordings. `tests/live.test.mjs` fails if a line has none.
 
 `lines.mjs` also says how written marks are read: 9:17 as "nine seventeen", £800 as "eight hundred pounds".

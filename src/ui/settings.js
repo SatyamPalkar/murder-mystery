@@ -8,7 +8,7 @@ import { world } from '../world/index.js';
 import { voice } from '../voice.js';
 import { title } from '../data/story.js';
 
-export const CREDIT = 'Made with Phaser 3, © Phaser Studio Inc. and contributors, and PeerJS, © Michelle Bu and Eric Zhang. People based on Microsoft Rocketbox avatars, © Microsoft. All under the MIT licence. Voices made with Kokoro, © hexgrad, under the Apache 2.0 licence.';
+export const CREDIT = 'Made with Phaser 3, © Phaser Studio Inc. and contributors, three.js, © its authors, and PeerJS, © Michelle Bu and Eric Zhang. People based on Microsoft Rocketbox avatars, © Microsoft. All under the MIT licence. Voices made with Kokoro, © hexgrad, under the Apache 2.0 licence.';
 const SPEED_NAMES = { slow: 'Slow', normal: 'Normal', fast: 'Fast', instant: 'At once' };
 
 export function applySettings() {
@@ -45,6 +45,7 @@ export function settingsScreen() {
       h('h2', {}, 'Settings'),
       slider('voice', 'Narrator and voices'), slider('sound', 'Sounds'), slider('music', 'Music'), zoom, h('p', { class: 'fine' }, 'You can also zoom with two fingers, the mouse wheel, or + and −.'), speeds, sample,
       toggle('reducedMotion', 'Reduce movement', 'No rain, drifting or typing text'),
+      toggle('living', 'Living faces', 'Guests move as they talk'),
       toggle('tapToSeal', 'Tap twice instead of holding', 'For votes and for signing a charge'),
       toggle('noHurry', 'No time limits', 'The storm waits for you'),
       h('p', { class: 'fine' }, CREDIT),

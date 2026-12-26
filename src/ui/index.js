@@ -10,6 +10,7 @@ import { world } from '../world/index.js';
 import { online } from '../net/online.js';
 import { connectOnline } from './online.js';
 import { mutterer } from './mutter.js';
+import { expectGuest } from './portrait.js';
 
 export function startUI() {
   const root = document.getElementById('ui');
@@ -33,6 +34,7 @@ export function startUI() {
     const line = seen ? returns[(visits[id] = (visits[id] ?? -1) + 1) % returns.length] : first;
     hud.say(line, game.next() ? [] : [line]); // whatever is about to happen here has a voice of its own
     director.arrive();
+    setTimeout(() => { if (game.phase === 'play' && game.room === id) for (const g of game.story.guests) if (game.guestRoom(g.id) === id) expectGuest(g.id); }, 1500);
   });
 
   bus.on('passed', mutterer(() => director.idle));

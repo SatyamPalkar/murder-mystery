@@ -524,6 +524,69 @@ await all(tapOn(t), tapOn(b));
     });
   } },
 
+  living: { group: 'The living guests', async play(t) {
+    const talking = { sound: .8, music: 0, voice: .9, textSpeed: 'normal' }, silent = { ...talking, voice: 0 };
+    const alive = async () => {
+      await t.view.locator('.portrait.alive .portrait-live').waitFor({ timeout: 60000 });
+      await t.view.evaluate(async () => { (await import('/src/live/index.js')).look().stage.ratio = Math.min(1, 300 / innerHeight + .1); }); // drawn without a graphics card, a large face is slow
+    };
+    /** What the living guest is doing now: see `look` in src/live/index.js. */
+    const now = () => t.view.evaluate(async () => {
+      const { here, performer: p, stage } = (await import('/src/live/index.js')).look(); if (!p) return { here };
+      const inf = p.a.mesh.morphTargetInfluences, lips = Object.entries(p.a.dict).filter(([k]) => k.startsWith('V_')).map(([k, i]) => [k, inf[i]]).sort((a, b) => b[1] - a[1])[0];
+      return { here, mood: p.mood, talks: Boolean(p.line), lips: lips[1], shape: lips[0], head: p.a.bones[p.a.at.Head].quaternion.toArray(), drawn: stage.renderer.info.render.triangles, seen: stage.scene.children.filter(c => c.isGroup && c.visible).length };
+    });
+    const eased = () => t.view.evaluate(() => __game.world.scene.game.loop.hasFpsLimit);
+    const talkTo = async id => { await t.talkTo(id); await alive(); };
+    await t.open('desktop', { save: saved(1, { stopAt: 0, room: 'gallery' }), settings: talking, living: true });
+    await t.check('Vera comes to life over her picture, in the middle of her greeting', async () => {
+      await carryOn(t); await talkTo('vera'); const n = await now();
+      assert.equal(n.here, 'vera'); assert.ok(n.drawn > 50000, `${n.drawn} triangles`); assert.equal(n.seen, 1); assert.ok(await eased(), 'the room behind her should be drawn less often');
+    });
+    await t.check('Her lips shape the words of the recording, and her head is never quite still', async () => {
+      // Watched from inside the page: from here, a word would be over before the answer came back.
+      await t.view.evaluate(async () => {
+        const p = (await import('/src/live/index.js')).look().performer, saw = window.saw = { shapes: {}, heads: [] };
+        window.watching = setInterval(() => {
+          const inf = p.a.mesh.morphTargetInfluences; saw.heads.push(p.a.bones[p.a.at.Head].quaternion.toArray());
+          if (p.line && __game.voice.speaking) for (const [k, i] of Object.entries(p.a.dict)) if (k.startsWith('V_') && inf[i] > .2) saw.shapes[k] = true;
+        }, 60);
+      });
+      await t.press('When did you last speak to your husband?'); const shapes = () => t.view.evaluate(() => Object.keys(window.saw.shapes));
+      for (let i = 0; i < 60 && (await shapes()).length < 4; i++) { if (await t.view.locator('.stage-box.narration:not(.typing)').count()) await t.view.evaluate(() => document.querySelector('.stage-more').click()); await t.page.waitForTimeout(300); } // what she does is told first
+      const heads = await t.view.evaluate(() => { clearInterval(window.watching); return window.saw.heads; }), turn = Math.min(...heads.map(q => Math.abs(q.reduce((s, x, i) => s + x * heads[0][i], 0))));
+      assert.ok((await shapes()).length >= 4, `different sounds should have different shapes: ${await shapes()}`); assert.ok(turn < .9999, 'her head should move');
+    });
+    await t.check('Her mouth rests once she has finished', async () => {
+      await t.view.waitForFunction(() => !__game.voice.speaking, null, { timeout: 40000 }); await t.page.waitForTimeout(800); const n = await now(); assert.equal(n.talks, false); assert.ok(n.lips < .05, `${n.shape} ${n.lips}`);
+    });
+    await t.check('When the conversation is over she is gone, and the room moves as before', async () => {
+      await t.view.locator('.talk > .close').click(); await t.walking(); await t.page.waitForTimeout(600); assert.equal((await now()).here, null); assert.equal(await eased(), false); assert.equal(await t.view.locator('.portrait-live').count(), 0);
+    });
+    await t.check('Iris is alone in her own picture, even while somebody else is being fetched', async () => { await t.view.evaluate(() => __game.bus.emit('talk', { id: 'iris' })); await alive(); await t.view.evaluate(async () => (await import('/src/live/index.js')).prepare('felix')); await t.page.waitForTimeout(6000); const n = await now(); assert.equal(n.here, 'iris'); assert.equal(n.seen, 1); assert.ok(n.drawn > 50000); });
+    await t.check('With the voices off, Felix’s lips follow the words as they are typed, on a phone', async () => {
+      await t.open('phone', { save: saved(1, { stopAt: 0, room: 'music' }), settings: { ...silent, textSpeed: 'slow' }, living: true }); await carryOn(t); await talkTo('felix');
+      await t.button('Where were you when the shot was fired?').waitFor({ timeout: 40000 }); await t.press('Where were you when the shot was fired?'); let most = 0; for (let i = 0; i < 160 && most < .3; i++) { most = Math.max(most, (await now()).lips); if (await t.view.locator('.stage-box.narration').count()) await t.view.evaluate(() => document.querySelector('.stage-more').click()); await t.page.waitForTimeout(100); }
+      assert.ok(most >= .3, `most ${most}`); assert.deepEqual(await t.layoutFaults(), []);
+    });
+    await t.check('A guest who is shaken by the evidence looks it', async () => {
+      await t.open('desktop', { save: saved(1, { stopAt: 0, room: 'gallery' }, g => g.inspect('silver_case')), settings: { ...silent, textSpeed: 'instant' }, living: true }); await carryOn(t); await talkTo('vera');
+      const calm = (await now()).mood; await t.press('Show evidence'); await t.press('The family silver'); await t.sees(/You dear, close-mouthed fool/); await t.page.waitForTimeout(400); assert.notEqual((await now()).mood, calm);
+    });
+    await t.check('A device that cannot keep up goes back to the pictures, and stays with them', async () => {
+      await t.view.evaluate(async () => { window.BLACKMERE_LIVE_ALWAYS = false; const { stage } = (await import('/src/live/index.js')).look(); stage.ratio = 1; stage.taking = 1e4; });
+      await t.view.waitForFunction(() => !document.querySelector('.portrait.alive, .portrait-live'), null, { timeout: 30000 }); assert.ok(await t.view.locator('.portrait img').count()); assert.equal(await eased(), false);
+    });
+    /** The pictures go on, and nothing was fetched for a living figure. */
+    const pictures = async () => { await t.talkTo('vera'); await t.sees('Do come in. Everyone else has.'); await t.page.waitForTimeout(3000); assert.equal(await t.view.locator('.portrait-live').count(), 0); assert.ok(await t.view.locator('.portrait img').count()); };
+    for (const [name, options] of [['Living faces can be turned off in the settings, and then nothing is fetched for them', { settings: { ...silent, living: false } }], ['Nor for a player who has asked for less movement', { settings: { ...silent, reducedMotion: true } }]]) await t.check(name, async () => {
+      await t.open('phone', { save: saved(1, { stopAt: 0, room: 'gallery' }), living: true, ...options }); const fetched = []; t.page.on('request', r => { if (/\/live\/|\/three\//.test(r.url())) fetched.push(r.url()); }); await carryOn(t); await pictures(); assert.deepEqual(fetched, []);
+    });
+    await t.check('If a figure cannot be fetched, the pictures go on', async () => {
+      await t.open('phone', { save: saved(1, { stopAt: 0, room: 'gallery' }), settings: silent, living: true }); t.expectMissing = true; await t.page.route('**/art/live/**', r => r.fulfill({ status: 404 })); await carryOn(t); await pictures();
+    });
+  } },
+
   'puzzles-1': { group: 'The four puzzles', async play(t) {
     await t.open('desktop', start('study')); await carryOn(t);
     await t.check('Clicking the red box shows three brass wheels', async () => { await t.examine('dispatch_box'); await t.sees('Three brass wheels', { exact: false }); });

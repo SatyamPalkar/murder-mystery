@@ -30,12 +30,12 @@ Then go to http://localhost:8000. Opening `index.html` as a file does not work, 
 
 | Folder | What it holds |
 | --- | --- |
-| `src/` | the game: `case.js` (rules and saves), `data/` (story), `world/` (rooms, people, light, camera), `ui/` (screens), `net/` (online play) |
-| `art/` | rooms, portraits, the people's walking and idle frames, and the recorded voices |
+| `src/` | the game: `case.js` (rules and saves), `data/` (story), `world/` (rooms, people, light, camera), `ui/` (screens), `live/` (the guests as living people), `net/` (online play) |
+| `art/` | rooms, portraits, the people's walking and idle frames, the living guests, and the recorded voices |
 | `design/` | notes on the story, the rules, the art and the engine. Start with `design/tech.md` |
 | `tests/` | rule and story tests, and full playthroughs in a browser |
-| `tools/` | `cast/` renders the 3D people, `bake.mjs` bakes the props, `voice/` records the narrator and the guests, `report.py` makes a page of the test results |
-| `vendor/` | Phaser, PeerJS, and licences for what the game is built on |
+| `tools/` | `cast/` renders the 3D people, `live/` packs the living guests and matches their lips to their words, `bake.mjs` bakes the props, `voice/` records the narrator and the guests, `report.py` makes a page of the test results |
+| `vendor/` | Phaser, three.js, PeerJS, and licences for what the game is built on |
 
 ## Tests
 
@@ -48,4 +48,4 @@ The second one needs `playwright-core` and Chrome (set `CHROME` if it is not at 
 
 ## Credits
 
-Made with [Phaser 3](https://phaser.io), © Phaser Studio Inc. and contributors, and [PeerJS](https://peerjs.com), © Michelle Bu and Eric Zhang. People based on [Microsoft Rocketbox avatars](https://github.com/microsoft/Microsoft-Rocketbox), © Microsoft. All under the MIT licence. The narrator and the guests speak with [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M), © hexgrad, under the Apache 2.0 licence.
+Made with [Phaser 3](https://phaser.io), © Phaser Studio Inc. and contributors, [three.js](https://threejs.org), © its authors, and [PeerJS](https://peerjs.com), © Michelle Bu and Eric Zhang. People based on [Microsoft Rocketbox avatars](https://github.com/microsoft/Microsoft-Rocketbox), © Microsoft. All under the MIT licence. The narrator and the guests speak with [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M), © hexgrad, under the Apache 2.0 licence.

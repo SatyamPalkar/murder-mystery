@@ -95,3 +95,13 @@ Added so that friends can play on their own devices. Everybody walks at once, th
 ## Voices
 
 The narrator and the guests are recordings, found by who speaks and the exact words. After changing any spoken text, record it again: see `design/voice.md`.
+
+## Living guests
+
+`src/live/` is loaded only when a guest may soon be talked to, and only if the setting "Living faces" is on, the player has not asked for less movement or to save data, and the browser has WebGL 2.
+
+- `index.js` owns the one canvas. `prepare(id)` fetches and builds a guest. `appear(el, id, mood, {arrived, leave})` puts them over the still portrait in `el`.
+- `figure.js` reads `art/live/<guest>.fig` into a three.js scene; `perform.js` moves them; `direct.js` turns a line into timed cues.
+- `src/ui/portrait.js` is the only caller. It keeps the still pictures going underneath, so anything that fails leaves the game as it was.
+- While a guest is alive the room behind is drawn 20 times a second (`world.ease`). If a picture still takes too long, the guest is drawn with fewer dots, and after that the stills come back for the rest of the visit.
+- Tests: the browser tests set `BLACKMERE_STILL`, because there is no graphics card. The part `living` sets `BLACKMERE_LIVE_ALWAYS` instead, which never gives up on a slow machine.

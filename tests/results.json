@@ -920,6 +920,102 @@
   "screenshot": null
  },
  {
+  "part": "living",
+  "group": "The living guests",
+  "name": "Vera comes to life over her picture, in the middle of her greeting",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/living-01.jpg"
+ },
+ {
+  "part": "living",
+  "group": "The living guests",
+  "name": "Her lips shape the words of the recording, and her head is never quite still",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/living-02.jpg"
+ },
+ {
+  "part": "living",
+  "group": "The living guests",
+  "name": "Her mouth rests once she has finished",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/living-03.jpg"
+ },
+ {
+  "part": "living",
+  "group": "The living guests",
+  "name": "When the conversation is over she is gone, and the room moves as before",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/living-04.jpg"
+ },
+ {
+  "part": "living",
+  "group": "The living guests",
+  "name": "Iris is alone in her own picture, even while somebody else is being fetched",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/living-05.jpg"
+ },
+ {
+  "part": "living",
+  "group": "The living guests",
+  "name": "With the voices off, Felix’s lips follow the words as they are typed, on a phone",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/living-06.jpg"
+ },
+ {
+  "part": "living",
+  "group": "The living guests",
+  "name": "A guest who is shaken by the evidence looks it",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/living-07.jpg"
+ },
+ {
+  "part": "living",
+  "group": "The living guests",
+  "name": "A device that cannot keep up goes back to the pictures, and stays with them",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/living-08.jpg"
+ },
+ {
+  "part": "living",
+  "group": "The living guests",
+  "name": "Living faces can be turned off in the settings, and then nothing is fetched for them",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/living-09.jpg"
+ },
+ {
+  "part": "living",
+  "group": "The living guests",
+  "name": "Nor for a player who has asked for less movement",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/living-10.jpg"
+ },
+ {
+  "part": "living",
+  "group": "The living guests",
+  "name": "If a figure cannot be fetched, the pictures go on",
+  "status": "pass",
+  "detail": "",
+  "screenshot": "tests/shots/living-11.jpg"
+ },
+ {
+  "part": "living",
+  "group": "The living guests",
+  "name": "Nothing went wrong behind the scenes, and nothing was fetched from another site",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
   "part": "puzzles-1",
   "group": "The four puzzles",
   "name": "Clicking the red box shows three brass wheels",
@@ -2603,6 +2699,41 @@
  {
   "group": "Players and names",
   "name": "A new case starts clean",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "The living guests",
+  "name": "Every line a guest speaks has lips, and no lips are left over",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "The living guests",
+  "name": "The lips last as long as the recording, but for the quiet at its end, and move in it",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "The living guests",
+  "name": "Letters fall in order between the beginning and the end of a line",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "The living guests",
+  "name": "Every line in every mood is played in order, inside its time, with movements the guest knows",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "The living guests",
+  "name": "Every line played by hand is still in the story, with the words its cues wait for",
   "status": "pass",
   "detail": "",
   "screenshot": null

@@ -11,7 +11,8 @@ const { Phaser } = window;
 const MAX_RATIO = 2, LEAST_RATIO = 1.5;
 const SLOW = 26, SMOOTH = 50; // pictures a second. A phone that saves its battery draws 30, and is not slow
 const PLACE_KEY = 'blackmere-remake-place'; // where the detective stood, on this device alone
-let scene = null, phaser = null, quality = 1, ready;
+const EASY_FPS = 20; // behind a large living face
+let scene = null, phaser = null, quality = 1, easy = false, ready;
 
 const ratio = () => Math.max(1, Math.min(MAX_RATIO, window.devicePixelRatio || 1) * quality);
 function fit() {
@@ -25,7 +26,7 @@ function fit() {
 function watchSpeed() {
   let slow = 0, good = 0, raised = false;
   setInterval(() => {
-    if (document.hidden || !scene?.room) return;
+    if (document.hidden || !scene?.room || easy) return;
     const fps = phaser.loop.actualFps; slow = fps < SLOW ? slow + 1 : 0; good = fps > SMOOTH ? good + 1 : 0;
     if (slow >= 3 && ratio() * .75 >= LEAST_RATIO) { slow = 0; quality *= .75; fit(); }
     else if (good >= 20 && quality < 1 && !raised) { raised = true; quality = 1; fit(); } // once: it may have been a slow moment, not a slow machine
@@ -96,6 +97,8 @@ export const world = {
   /** How near the player keeps the view, 0 to 1. */
   get nearness() { return scene?.lens?.nearness ?? 0; },
   set nearness(v) { if (scene?.lens) { scene.lens.nearness = v; game.setSettings({ zoom: scene.lens.wish }); } },
+  /** Draws the room less often, while somebody is drawn large in front of it. */
+  ease(on) { if (!phaser || easy === on) return; easy = on; const { loop } = phaser; loop.sleep(); loop.hasFpsLimit = on; loop._limitRate = 1000 / EASY_FPS; loop.wake(true); },
   /** Online: is the detective between rooms just now? */
   get moving() { return Boolean(scene?.busy); },
   /** Online: a friend says something. */

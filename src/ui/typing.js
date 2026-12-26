@@ -21,16 +21,20 @@ export function typeInto(el, text, { onStart, onStop, onLetter } = {}) {
     onStop?.();
     resolve();
   };
+  let due = 0; // when the next letter should come. A busy moment is caught up with, a few letters at a time
   const step = () => {
     if (!el.isConnected && at > 0) return finish();
-    at++;
+    const now = performance.now(), letters = []; if (now - due > 400) due = now;
+    do {
+      const last = text[at++]; letters.push(last);
+      due += speed * (text[at] === ' ' ? PAUSES[last] || 1 : 1);
+    } while (at < text.length && due <= now && letters.length < 6);
     shown.textContent = text.slice(0, at);
     rest.textContent = text.slice(at);
-    onLetter?.(text[at - 1]);
+    for (const c of letters) onLetter?.(c);
     if (at >= text.length) return finish();
-    const last = text[at - 1], pause = text[at] === ' ' ? PAUSES[last] || 1 : 1;
-    timer = setTimeout(step, speed * pause);
+    timer = setTimeout(step, Math.max(0, due - now));
   };
-  if (speed) { onStart?.(); timer = setTimeout(step, speed); } else finish();
+  if (speed) { onStart?.(); due = performance.now() + speed; timer = setTimeout(step, speed); } else finish();
   return { done, finish, get finished() { return at < 0; } };
 }

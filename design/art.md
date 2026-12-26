@@ -61,9 +61,19 @@ Light falls away towards the feet and the bottom of a portrait.
 
 Only detectives carry a lantern, always in their left hand.
 
+## The living guests
+
+Vera, Felix and Iris come to life while they are talked to: `src/live/` draws them over their still portrait with three.js, as soon as their figure has arrived. The stills remain for slow devices, for less movement, and for the first moment.
+
+- `tools/live/export.py <guest> <game>` (Blender, about 25 s) writes `art/live/<guest>.fig` and the pictures in `art/live/<guest>/`. It takes the same people as `tools/cast/`, so change them there first. Held poses are in `STILLS`, recorded movements in `CLIPS` (Rocketbox animations), combed hair in `HAIR`.
+- A `.fig` is gzip: the length of a JSON manifest (u32), the manifest, then the numbers it points to. Positions are 16 bits, movements 12 pictures a second.
+- `tools/live/lips.py` writes the shapes of the lips for every recorded line: see voice.md.
+- How they behave is in `src/live/perform.js` (moods, eyes, breath, hands). How a line is played is in `src/live/direct.js`: most of it follows from the words, and the lines that matter most are written out in `SCENES`.
+- About 1.3 to 1.8 MB a guest. They are fetched a moment after entering a room where one of them is. Keep a guest under 200,000 triangles and 15 draw calls.
+
 ## Clues in the art: do not change without `mystery-writer`
 
-- Felix's jacket shows **no** chevrons and no tear, in the room or in his portrait. His left hand stays in his pocket. The words of the story carry that clue.
+- Felix's jacket shows **no** chevrons and no tear, in the room or in his still portrait, where no cuff can be seen. The living Felix lifts his right hand, and that cuff has its two silver chevrons, as the valet's book says. His left arm never comes up (`kept` in `src/live/perform.js`): the torn cuff is the one he keeps turned away. The words of the story carry that clue.
 - Vera has gold at her hem, and a silver paste clip with sprays on her black bodice, in the room and in her portrait. It is the fair rival to Felix's silver. No zigzag. She has no wrap. The wrap is the prop `veras_wrap`: black silk, whole silver fringe, ripped hem.
 - Iris wears no ring.
 

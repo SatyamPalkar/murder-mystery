@@ -166,18 +166,20 @@ export const audio = {
     const bytes = await file.arrayBuffer();
     return new Promise((resolve, reject) => { ctx.decodeAudioData(bytes, resolve, reject)?.catch?.(reject); }); // older Safari has no promise here
   },
-  /** Plays a recorded line. The narrator is close by; a guest is in the room. `level` below 1 is a voice further off. Returns {over, stop, level}, or null. */
+  /** Plays a recorded line. The narrator is close by; a guest is in the room. `level` below 1 is a voice further off. Returns {over, stop, level, time}, or null. */
   speak(buffer, { narrator = true, level = 1 } = {}) {
     if (!this.canSpeak) return null;
     const src = ctx.createBufferSource(), out = gain(level, voices), ear = ctx.createAnalyser(), heard = new Uint8Array(512);
     src.buffer = buffer; ear.fftSize = 512; src.connect(ear); src.connect(out);
     if (!narrator) out.connect(gain(.14, bed.voiceEcho));
     if (level === 1) this.hush(true); // the music gives way, but not to a mutter
-    let end; const over = new Promise(r => { end = r; });
+    let end; const over = new Promise(r => { end = r; }), began = now(), late = ctx.outputLatency || ctx.baseLatency || 0;
     src.onended = end; src.start();
     return {
       over,
       stop() { glide(out.gain, 0, .12); src.stop(now() + .16); end(); },
+      /** How much of it has been heard, in seconds. */
+      time: () => now() - began - late,
       level() { ear.getByteTimeDomainData(heard); let sum = 0; for (const v of heard) sum += (v - 128) ** 2; return Math.sqrt(sum / heard.length) / 128; },
     };
   },

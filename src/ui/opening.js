@@ -6,7 +6,7 @@ import { createStage, playBeats } from './stage.js';
 import { roomBackdrop, closeup } from './closeup.js';
 import { clueCard } from './clue.js';
 import { listenButton } from './listen.js';
-import { preloadPortraits } from './portrait.js';
+import { preloadPortraits, expectGuest } from './portrait.js';
 import { game } from '../case.js';
 import { bus } from '../bus.js';
 import { world } from '../world/index.js';
@@ -175,6 +175,7 @@ async function storm({ hud, still, leave, after }) {
   await still(into('study', script(), DOORWAY));
   const shut = world.storm();
   after(shut);
+  expectGuest(prologue.lie.guest);
   world.resume();
   hud.say(words.tell);
   let paused = false; // while the page is not looked at

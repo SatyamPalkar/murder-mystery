@@ -43,7 +43,8 @@ export const voice = {
    * Says lines one after another, in place of whatever was being said. A line is words for the narrator, or
    * {speaker, text}. `pause`: milliseconds of quiet first. `queue`: let whoever is speaking finish.
    * `level`: 1 for somebody who speaks to the player, less for somebody further off.
-   * onLine(who, level) is called as each begins; level() is how loud it is just then, 0 to 1.
+   * onLine(who, level, time) is called as each begins; level() is how loud it is just then, 0 to 1, and time() how many
+   * seconds of it have been heard.
    * Resolves when the last is over, or with false if they were cut short.
    */
   say(lines, options = {}) { return (saying = options.queue ? this.after(saying, lines, options) : this.start(lines, options)); },
@@ -65,7 +66,7 @@ export const voice = {
       const playing = audio.speak(sound, { narrator: l.who === 'narrator', level });
       if (!playing) break;
       current = playing;
-      onLine?.(l.who, playing.level);
+      onLine?.(l.who, playing.level, playing.time);
       if (all[i + 1]) fetched(idOf(all[i + 1].who, all[i + 1].text));
       await playing.over;
       if (mine !== turn) { done = false; break; }
