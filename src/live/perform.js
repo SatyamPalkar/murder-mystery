@@ -39,8 +39,8 @@ const PACE = { calm: [13, 1], wry: [13, 1], proud: [12, 1], guarded: [14, .9], r
 // How each of them is when nobody is speaking: how much they move, and how long between one thing and the next.
 const NATURE = { vera: { still: 1, wait: [2.6, 5.5], fidget: .14 }, felix: { still: .8, wait: [1.8, 4.2], fidget: .16 }, iris: { still: 1.2, wait: [2.4, 4.8], fidget: .22 } };
 
-const VISEME = { PP: 1, FF: .95, TH: .8, DD: .7, kk: .65, CH: .85, SS: .75, nn: .7, RR: .75, aa: .78, E: .75, I: .75, O: .9, U: .9 };
-const LETTERS = { a: 'aa', e: 'E', i: 'I', y: 'I', o: 'O', u: 'U', w: 'U', m: 'PP', b: 'PP', p: 'PP', f: 'FF', v: 'FF', t: 'DD', d: 'DD', k: 'kk', g: 'kk', c: 'kk', s: 'SS', z: 'SS', n: 'nn', l: 'nn', r: 'RR', j: 'CH' };
+export const VISEME = { PP: 1, FF: .95, TH: .8, DD: .7, KK: .65, CH: .85, SS: .75, nn: .7, RR: .75, aa: .78, E: .75, I: .75, O: .9, U: .9 };
+export const LETTERS = { a: 'aa', e: 'E', i: 'I', y: 'I', o: 'O', u: 'U', w: 'U', m: 'PP', b: 'PP', p: 'PP', f: 'FF', v: 'FF', t: 'DD', d: 'DD', k: 'KK', g: 'KK', c: 'KK', s: 'SS', z: 'SS', n: 'nn', l: 'nn', r: 'RR', j: 'CH' };
 
 export class Performer {
   constructor(figure) {

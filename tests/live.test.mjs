@@ -6,6 +6,7 @@ import { gunzipSync } from 'node:zlib';
 import { all } from '../tools/voice/lines.mjs';
 import { recorded } from '../src/data/recorded.js';
 import { unpack, timing, direct, SCENES } from '../src/live/direct.js';
+import { VISEME, LETTERS } from '../src/live/perform.js';
 
 const GUESTS = ['vera', 'felix', 'iris'], MOODS = ['calm', 'guarded', 'shaken', 'angry'];
 const file = name => new URL(`../art/live/${name}`, import.meta.url);
@@ -20,6 +21,12 @@ describe('The living guests', () => {
   test('The lips last as long as the recording, but for the quiet at its end, and move in it', () => {
     const wrong = lines.filter(l => { const { dur, shapes } = unpack(lips[l.who][l.id]); return dur > recorded[l.id] + .1 || recorded[l.id] - dur > 1 || shapes.length < 2 || shapes.some(([a, b, v]) => !(b > a) || !v); });
     assert.deepEqual(wrong.map(l => `${unpack(lips[l.who][l.id]).dur} of ${recorded[l.id]} s: ${l.text}`), []);
+  });
+  test('Every shape that lips can take is one that the guest’s face has', () => {
+    for (const g of GUESTS) {
+      const has = new Set(figure[g].morphs.map(([name]) => name)), used = new Set([...Object.values(lips[g]).flatMap(l => unpack(l).shapes.map(s => s[2])), ...Object.values(LETTERS), ...Object.keys(VISEME)]);
+      assert.deepEqual([...used].filter(v => !has.has(`V_${v}`) || !(VISEME[v] > 0)), [], g);
+    }
   });
   test('Letters fall in order between the beginning and the end of a line', () => {
     for (const l of lines) {

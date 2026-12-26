@@ -61,7 +61,7 @@ export async function listen(code, onLine, token) {
   let peer = null, closed = false, timer = null;
   function use(next) {
     peer = next;
-    peer.on('connection', c => c.on('open', () => { if (!closed) onLine(line(c)); }));
+    peer.on('connection', c => c.once('open', () => { if (!closed) onLine(line(c)); }));
     peer.on('error', () => {}); // a caller who gave up, or the broker being away
     peer.on('disconnected', () => { if (peer === next) soon(1000); });
   }

@@ -2704,6 +2704,13 @@
   "screenshot": null
  },
  {
+  "group": "Playing online",
+  "name": "A friend whose line is announced twice is let in once, and not cut off",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
   "group": "The living guests",
   "name": "Every line a guest speaks has lips, and no lips are left over",
   "status": "pass",
@@ -2713,6 +2720,13 @@
  {
   "group": "The living guests",
   "name": "The lips last as long as the recording, but for the quiet at its end, and move in it",
+  "status": "pass",
+  "detail": "",
+  "screenshot": null
+ },
+ {
+  "group": "The living guests",
+  "name": "Every shape that lips can take is one that the guest’s face has",
   "status": "pass",
   "detail": "",
   "screenshot": null

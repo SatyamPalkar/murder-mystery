@@ -1,7 +1,7 @@
 // Says how a line is played: when the guest looks away, nods, breathes in, or lifts a hand. Most of it comes from the words
 // themselves; the lines that matter most are written out by hand below.
 
-const SHAPES = { p: 'PP', f: 'FF', t: 'TH', d: 'DD', k: 'kk', c: 'CH', s: 'SS', n: 'nn', r: 'RR', a: 'aa', e: 'E', i: 'I', o: 'O', u: 'U', x: 'E', h: 'kk' };
+const SHAPES = { p: 'PP', f: 'FF', t: 'TH', d: 'DD', k: 'KK', c: 'CH', s: 'SS', n: 'nn', r: 'RR', a: 'aa', e: 'E', i: 'I', o: 'O', u: 'U', x: 'E', h: 'KK' };
 /** Unpacks what tools/live/lips.py heard: [[from, to, shape, how strongly]], the silences, and the whole length. */
 export function unpack(text = '') {
   const shapes = [], rests = []; let t = 0;
